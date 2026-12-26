@@ -1,0 +1,696 @@
+{
+ "domain": "D1",
+ "title": "Snowflake for Gen AI Overview",
+ "weight": 18,
+ "questions": [
+  {
+   "id": "D1-Q01",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A retail company wants business users to ask natural-language questions such as 'What was revenue by region last quarter?' over governed sales tables, with consistent metric definitions. Which Snowflake feature is the best fit?",
+   "options": [
+    "Cortex Analyst using a semantic view",
+    "Cortex Fine-tuning of llama3.1-8b on SQL examples",
+    "AI_CLASSIFY applied to the questions",
+    "Document Processing Playground",
+    "Cortex Search service over the sales tables"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Cortex Analyst is text-to-SQL over structured data; the semantic view defines metrics, dimensions and relationships, so results are consistent. Cortex Search is hybrid search over text (RAG) and cannot aggregate. AI_CLASSIFY only assigns text to categories. Fine-tuning would not provide governed metric definitions and is needlessly expensive. Document Processing Playground is for extraction from documents.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst"
+  },
+  {
+   "id": "D1-Q02",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A support application role must query an existing Cortex Search service named KB_DB.KB.KB_SEARCH. Following least privilege, which privileges does the role need?",
+   "options": [
+    "MONITOR on the Cortex Search service and SELECT on the source table",
+    "USAGE on the Cortex Search service, its database and its schema",
+    "OPERATE on the Cortex Search service and USAGE on the refresh warehouse",
+    "SELECT on the source table plus USAGE on the Cortex Search service",
+    "OWNERSHIP on the Cortex Search service"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Querying Cortex Search requires USAGE on the service and on its parent database and schema. Search runs with owner's rights, so SELECT on the source table is not needed. OWNERSHIP is more than necessary. OPERATE is for suspend/resume, and the warehouse is used only for refresh. MONITOR is for refresh history.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D1-Q03",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "Which statements about Cortex Search services are TRUE? (Select 2)",
+   "options": [
+    "Querying roles must have SELECT on the base tables because searches run with caller's rights",
+    "Change tracking must be enabled on the underlying source objects",
+    "The EMBEDDING_MODEL can be changed later with ALTER CORTEX SEARCH SERVICE",
+    "SEARCH_PREVIEW is the recommended method for serving queries in production end-user applications",
+    "Searches are performed with owner's rights"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Cortex Search runs searches with owner's rights and requires change tracking on the underlying objects (Snowflake tries to enable it itself). EMBEDDING_MODEL cannot be changed after creation; the service must be recreated. Caller's rights do not apply, so SELECT on the tables is not required. Per the docs, SEARCH_PREVIEW is for testing and validation only; production should use the REST or Python API.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-overview"
+  },
+  {
+   "id": "D1-Q04",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A data engineer creates a Cortex Search service without specifying the EMBEDDING_MODEL parameter. Which embedding model is used?",
+   "options": [
+    "voyage-multilingual-2",
+    "e5-base-v2",
+    "snowflake-arctic-embed-m-v1.5",
+    "snowflake-arctic-embed-l-v2.0-8k",
+    "snowflake-arctic-embed-l-v2.0"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The default model is snowflake-arctic-embed-m-v1.5 (768 dimensions, 512 tokens, English). snowflake-arctic-embed-l-v2.0 and its 8k variant are multilingual models that must be chosen explicitly (suitable for non-English content). voyage-multilingual-2 has a 32k window but is not the default. e5-base-v2 is a model for EMBED_TEXT_768, not the Cortex Search default.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-cortex-search"
+  },
+  {
+   "id": "D1-Q05",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A team indexes long policy documents in a Cortex Search service and notices semantic search misses content near the end of each document. What does Snowflake recommend?",
+   "options": [
+    "Set AUTO_SUSPEND to 1800",
+    "Increase the warehouse size to X-LARGE",
+    "Increase TARGET_LAG so the index has more time to embed",
+    "Split the search column into chunks of no more than 512 tokens",
+    "Switch REFRESH_MODE to FULL"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Before embedding, Cortex Search truncates text to the model's context window, so the end of a long document never makes it into the vector. The docs recommend chunks of up to 512 tokens (e.g. using SPLIT_TEXT_RECURSIVE_CHARACTER). TARGET_LAG only controls data freshness. REFRESH_MODE FULL recomputes everything but does not solve truncation. A bigger warehouse only speeds up the build (the recommendation is max MEDIUM). AUTO_SUSPEND controls suspending the serving.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-overview"
+  },
+  {
+   "id": "D1-Q06",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A Cortex Search service has an ATTRIBUTES column TAGS of type ARRAY. Which filter returns only results whose TAGS include 'billing'?",
+   "options": [
+    "{\"@eq\": {\"TAGS\": \"billing\"}}",
+    "{\"@gte\": {\"TAGS\": \"billing\"}}",
+    "{\"@like\": {\"TAGS\": \"%billing%\"}}",
+    "{\"@in\": {\"TAGS\": [\"billing\"]}}",
+    "{\"@contains\": {\"TAGS\": \"billing\"}}"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "@contains is used on ARRAY columns and returns rows whose array contains the given value. @eq is for matching a scalar value. Cortex Search has no @in or @like operators (it supports @eq, @contains, @gte, @lte, @primarykey, @and, @or, @not). @gte is for numbers and dates.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D1-Q07",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "When creating a single-index Cortex Search service, which of the following parameters are REQUIRED? (Select 2)",
+   "options": [
+    "WAREHOUSE",
+    "AUTO_SUSPEND",
+    "EMBEDDING_MODEL",
+    "REFRESH_MODE",
+    "TARGET_LAG"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "WAREHOUSE (materialization, index build, refresh) and TARGET_LAG (maximum lag behind the source) are required. EMBEDDING_MODEL defaults to snowflake-arctic-embed-m-v1.5. REFRESH_MODE defaults to INCREMENTAL. AUTO_SUSPEND defaults to NULL (off) with a minimum of 1800 s.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-cortex-search"
+  },
+  {
+   "id": "D1-Q08",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An account administrator wants to allow Cortex AI functions to use models that are not available in the account's home region. Which statement is correct about the CORTEX_ENABLED_CROSS_REGION parameter?",
+   "options": [
+    "It is an account-level parameter that only ACCOUNTADMIN can set with ALTER ACCOUNT",
+    "It is set per user with ALTER USER so only selected users can use cross-region inference",
+    "It is set by ORGADMIN for all accounts in the organization",
+    "It is set on each Cortex Search service with ALTER CORTEX SEARCH SERVICE",
+    "It can be set by any role with SNOWFLAKE.CORTEX_USER using ALTER SESSION"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "CORTEX_ENABLED_CROSS_REGION is purely an account-level parameter and only ACCOUNTADMIN may change it (ALTER ACCOUNT SET …). It cannot be set at the session or user level. Per the docs, ORGADMIN cannot set it. It is not set on a Cortex Search service object.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cross-region-inference"
+  },
+  {
+   "id": "D1-Q09",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An account in AWS us-east-2 calls AI_COMPLETE and the request is processed in AWS us-west-2 through cross-region inference. How is this billed?",
+   "options": [
+    "Cross-region inference is free; only in-region inference is billed",
+    "Credits are consumed in the requesting region (us-east-2) and no data egress charges apply",
+    "Credits are consumed in the processing region (us-west-2) plus data egress charges",
+    "Credits are charged in both regions",
+    "Credits are consumed in us-east-2 plus standard data transfer (egress) charges"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Per the docs, credits are billed in the requesting region even when inference runs elsewhere, and there are no egress charges for cross-region inference. The other options either move billing to the processing region, add egress, or claim it is free.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cross-region-inference"
+  },
+  {
+   "id": "D1-Q10",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A customer in AWS eu-central-1 needs a model that is not available in Frankfurt, but compliance requires inference to stay on AWS within the EU. Which command meets the requirement?",
+   "options": [
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'EU';",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU';",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'DISABLED';",
+    "ALTER SESSION SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU';"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The value AWS_EU restricts routing to AWS regions in the EU. ANY_REGION would allow any region and cloud. ALTER SESSION does not work because it is an account-level parameter. The value 'EU' does not exist (valid ones include AWS_EU, AZURE_EU). DISABLED keeps inference in the home region only, so the required model would not be available.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cross-region-inference"
+  },
+  {
+   "id": "D1-Q11",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A developer builds a custom chat UI that sends natural-language questions to Cortex Analyst. Which REST endpoint should be called?",
+   "options": [
+    "POST /api/v2/databases/{db}/schemas/{schema}/cortex-search-services/{name}:query",
+    "POST /api/v2/cortex/v1/chat/completions",
+    "POST /api/v2/cortex/agent:run",
+    "POST /api/v2/cortex/analyst/message",
+    "POST /api/v2/cortex/inference:complete"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Cortex Analyst is called via POST /api/v2/cortex/analyst/message (feedback goes to /api/v2/cortex/analyst/feedback). inference:complete and v1/chat/completions are generic LLM completion endpoints without a semantic model. agent:run runs a Cortex Agent. The :query endpoint belongs to Cortex Search.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/rest-api"
+  },
+  {
+   "id": "D1-Q12",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "Which request body fields can be used to tell the Cortex Analyst REST API which semantic definition to use? (Select 2)",
+   "options": [
+    "semantic_view",
+    "semantic_model_file",
+    "tool_resources",
+    "semantic_layer",
+    "search_service"
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Analyst accepts semantic_view (fully qualified semantic view name) or semantic_model_file (YAML on a stage). semantic_model (inline YAML) and semantic_models (array) also exist, but they are not among the options. search_service and tool_resources belong to the Cortex Agent specification. semantic_layer does not exist.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/rest-api"
+  },
+  {
+   "id": "D1-Q13",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Business users complain that Cortex Analyst generates inconsistent SQL for the frequently asked question 'What is our monthly recurring revenue?'. The analytics team has a trusted SQL for it. What is the most effective way to make Cortex Analyst reuse that logic?",
+   "options": [
+    "Fine-tune llama3.1-8b with the trusted SQL",
+    "Increase the temperature parameter of the Analyst request",
+    "Create a Cortex Search service over the SQL text",
+    "Add 'MRR' as a synonym on the revenue table",
+    "Add the question and SQL as a verified query in the semantic view or model"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "The Verified Query Repository holds pairs of a question and verified SQL. For a similar question Analyst uses them, and the response contains confidence.verified_query_used. A synonym helps map a term but does not guarantee the whole calculation logic. The Analyst API has no temperature parameter. Search over SQL text makes no sense. Fine-tuning is expensive and is not used for Analyst.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/verified-query-repository"
+  },
+  {
+   "id": "D1-Q14",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A semantic model owner wants Cortex Analyst to apply a filter for the last 12 months whenever a user does not specify a date range, and to round all currency values to two decimals. Where should this be configured?",
+   "options": [
+    "module_custom_instructions.sql_generation (AI_SQL_GENERATION in a semantic view)",
+    "synonyms on the date dimension",
+    "sample_values on the amount fact",
+    "verified_queries with use_as_onboarding_question: true",
+    "module_custom_instructions.question_categorization"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Instructions for SQL generation (formatting, default filters, calculations) belong in sql_generation; in semantic view DDL this is the AI_SQL_GENERATION clause. question_categorization decides how the question is classified (rejection, request for clarification). Onboarding questions are suggested questions. Synonyms and sample_values improve term mapping but do not enforce a default filter or rounding.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/custom-instructions"
+  },
+  {
+   "id": "D1-Q15",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A BI team already maintains business logic in Tableau workbooks connected directly to Snowflake and wants to bootstrap a semantic view with minimal manual YAML writing. What should they use?",
+   "options": [
+    "SYSTEM$READ_YAML_FROM_SEMANTIC_VIEW",
+    "Semantic View Autopilot in Snowsight, uploading the Tableau file",
+    "Cortex Knowledge Extensions",
+    "Cortex Playground with the Compare option",
+    "CREATE SEMANTIC VIEW ... IMPORTS (tableau_workbook)"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Semantic View Autopilot (Workspaces » Add new » Semantic View) accepts Tableau files (TWB, TWBX, TDS, TDSX), Power BI, YAML and SQL examples, and generates tables, relationships and metrics. SYSTEM$READ_YAML_FROM_SEMANTIC_VIEW does the opposite conversion (from an existing view to YAML). CKEs are shared Search services. IMPORTS loads other semantic views, not Tableau. Playground is for comparing LLMs.",
+   "source": "https://docs.snowflake.com/en/user-guide/views-semantic/autopilot"
+  },
+  {
+   "id": "D1-Q16",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A company wants one conversational assistant that answers questions combining sales figures from tables and rules from internal PDF policy documents, and can also call a stored procedure to create a ticket. What should they build?",
+   "options": [
+    "A fine-tuned model in Model Registry",
+    "A Cortex Search service only",
+    "A Cortex Agent with Cortex Analyst, Cortex Search, and a custom (generic) tool",
+    "AI_COMPLETE called from a scheduled task",
+    "A Cortex Analyst semantic view only"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A Cortex Agent orchestrates several tools: Analyst (cortex_analyst_text_to_sql) for numbers, Search (cortex_search) for documents and a custom tool (generic, i.e. a procedure or UDF) for actions. Search alone does not aggregate numbers and Analyst alone does not read PDFs. AI_COMPLETE in a task is batch processing, not a conversation. A fine-tuned model has no access to tools.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"
+  },
+  {
+   "id": "D1-Q17",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Following the principle of least privilege, what does a role need to call an existing Cortex Agent whose only tool is a Cortex Search service?",
+   "options": [
+    "CREATE AGENT on the schema and OWNERSHIP on the agent",
+    "SNOWFLAKE.CORTEX_ANALYST_USER and MODIFY on the agent",
+    "SNOWFLAKE.CORTEX_EMBED_USER and SELECT on the source table",
+    "SNOWFLAKE.CORTEX_AGENT_USER, USAGE on the agent, and USAGE on the Cortex Search service (plus its database and schema)",
+    "ACCOUNTADMIN"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Calling an agent requires CORTEX_USER or CORTEX_AGENT_USER (the least-privilege one), privileges on the agent object, and privileges on the objects of its tools, here USAGE on the search service. ACCOUNTADMIN is an unnecessarily powerful role. CREATE AGENT and OWNERSHIP are needed to create and manage, not to call. CORTEX_EMBED_USER is only for embeddings, and SELECT on the Search source is not needed because of owner's rights. CORTEX_ANALYST_USER covers only Analyst.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"
+  },
+  {
+   "id": "D1-Q18",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An administrator has created the Snowflake Intelligence (Snowflake CoWork) object in the account. A newly created agent SALES_DB.AGENTS.SALES_ASSISTANT does not appear in the agent list in ai.snowflake.com, even though users have USAGE on it. What should the administrator do?",
+   "options": [
+    "ALTER AGENT SALES_DB.AGENTS.SALES_ASSISTANT SET VISIBLE = TRUE;",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';",
+    "GRANT USAGE ON AGENT SALES_DB.AGENTS.SALES_ASSISTANT TO ROLE PUBLIC;",
+    "Recreate the agent with the SECURE keyword",
+    "ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT SALES_DB.AGENTS.SALES_ASSISTANT;"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "When the Snowflake Intelligence object exists, CoWork shows only the agents added to it with ALTER SNOWFLAKE INTELLIGENCE … ADD AGENT; the others are reachable only via a direct link. Users already have USAGE, so another grant will not help. A VISIBLE property does not exist. SECURE only hides the specification. Cross-region inference has nothing to do with visibility. (The older, now deprecated approach: create the agent in the SNOWFLAKE_INTELLIGENCE.AGENTS schema.)",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-intelligence/deploy-agents"
+  },
+  {
+   "id": "D1-Q19",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "Snowflake CoWork (formerly Snowflake Intelligence) initializes each user's session automatically. Which user properties must be configured so that users can use it without changing settings after sign-in? (Select 2)",
+   "options": [
+    "A default Streamlit app",
+    "A programmatic access token (PAT)",
+    "A default warehouse",
+    "The ACCOUNTADMIN role granted to the user",
+    "A default role"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "CoWork initializes the session with the user's default role and default warehouse, so both must be set. Queries then run with the user's privileges (RBAC, masking). A PAT is one of the authentication methods for REST/MCP; CoWork does not require it. ACCOUNTADMIN would violate least privilege. A default Streamlit app does not exist.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-intelligence/deploy-agents"
+  },
+  {
+   "id": "D1-Q20",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An engineer defines a Snowflake-managed MCP server that must let an external MCP client ask natural-language questions answered by text-to-SQL over a semantic view. Which tool type should be used in the specification?",
+   "options": [
+    "CORTEX_ANALYST_MESSAGE",
+    "CORTEX_COMPLETE",
+    "SYSTEM_EXECUTE_SQL",
+    "CORTEX_SEARCH_SERVICE_QUERY",
+    "GENERIC"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "CORTEX_ANALYST_MESSAGE exposes Cortex Analyst over a semantic view (legacy YAML models are not supported here). CORTEX_SEARCH_SERVICE_QUERY is Cortex Search. SYSTEM_EXECUTE_SQL runs SQL directly, no text-to-SQL. GENERIC is a UDF or procedure. The type CORTEX_COMPLETE does not exist (valid types: CORTEX_AGENT_RUN, CODING_AGENT, CORTEX_SEARCH_SERVICE_QUERY, CORTEX_ANALYST_MESSAGE, SYSTEM_EXECUTE_SQL, GENERIC).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp"
+  },
+  {
+   "id": "D1-Q21",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "Which MCP capabilities are supported by the Snowflake-managed MCP server? (Select 2)",
+   "options": [
+    "tools/list",
+    "prompts/get",
+    "sampling",
+    "tools/call",
+    "resources/list"
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "The managed MCP server supports only the tools capability (tools/list, tools/call), plus lifecycle (initialize), ping and notifications/progress. Resources, prompts, roots and sampling are not supported.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp"
+  },
+  {
+   "id": "D1-Q22",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A developer using the Cortex Code (CoCo) CLI wants to register a remote HTTP MCP server so its tools are available in every session. Which command should be used?",
+   "options": [
+    "CREATE MCP SERVER jira FROM SPECIFICATION $$ ... $$;",
+    "cortex mcp add jira https://mcp.example.com/mcp --transport http",
+    "cortex connections add jira https://mcp.example.com/mcp",
+    "/mcp add jira https://mcp.example.com/mcp --scope user",
+    "snow mcp register jira --url https://mcp.example.com/mcp"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "CoCo CLI manages MCP servers with cortex mcp add <name> <commandOrUrl> with the -t/--transport stdio|http|sse option and writes them to ~/.snowflake/cortex/mcp.json. The command snow mcp register does not exist. CREATE MCP SERVER creates a Snowflake-managed MCP server, i.e. a server, not a registration in the client. The slash command /mcp opens an interactive viewer of server status, and the --scope option is not in the docs. cortex connections is not an MCP command.",
+   "source": "https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-mcp"
+  },
+  {
+   "id": "D1-Q23",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A team prepares training data for Cortex Fine-tuning with SNOWFLAKE.CORTEX.FINETUNE('CREATE', ...). What must the training data query return?",
+   "options": [
+    "Columns named question and sql",
+    "A VECTOR column and a label column",
+    "Columns named prompt and completion",
+    "Columns named input and output",
+    "A single VARIANT column with messages array"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The training (and validation) query must return the columns prompt and completion; other columns are ignored. FINETUNE does not recognize input/output or question/sql (question and sql are verified query fields). A messages array belongs to the chat API, not FINETUNE. VECTOR and label are used for embeddings or classic ML.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-finetuning"
+  },
+  {
+   "id": "D1-Q24",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A financial news publisher wants to make its licensed articles available to Snowflake customers' AI agents for RAG, with citations back to the source and protection against bulk extraction. Which Snowflake capability is designed for this?",
+   "options": [
+    "A semantic view published to the Marketplace",
+    "A secure view shared through a direct share",
+    "A Snowflake-managed MCP server with SYSTEM_EXECUTE_SQL",
+    "Cortex Knowledge Extensions (a Cortex Search service shared through a Marketplace listing)",
+    "An External MCP server with OAuth"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "A CKE is a Cortex Search service shared via the Marketplace or a private listing. The provider sets a threshold for what share of the content can be retrieved in 24 h, and the SOURCE_URL column provides citations. A secure view would hand out raw data with no protection against bulk download. MCP with SYSTEM_EXECUTE_SQL opens direct SQL. A semantic view is for text-to-SQL, not RAG over articles. An external MCP server is the opposite direction (an agent in Snowflake calls an outside server).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-knowledge-extensions/cke-overview"
+  },
+  {
+   "id": "D1-Q25",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Which statement correctly uses AI_COMPLETE with a prompt object to compare two staged images?",
+   "options": [
+    "SELECT AI_COMPLETE('claude-sonnet-4-6', PROMPT('Are image {{a}} and image {{b}} the same product?', '@imgs/a.png', '@imgs/b.png'));",
+    "SELECT AI_COMPLETE('claude-sonnet-4-6', 'Are image ? and image ? the same product?', TO_FILE('@imgs','a.png'), TO_FILE('@imgs','b.png'));",
+    "SELECT AI_COMPLETE('claude-sonnet-4-6', PROMPT('Are image :1 and image :2 the same product?', TO_FILE('@imgs','a.png'), TO_FILE('@imgs','b.png')));",
+    "SELECT AI_COMPLETE('claude-sonnet-4-6', PROMPT('Are image {0} and image {1} the same product?', TO_FILE('@imgs','a.png'), TO_FILE('@imgs','b.png')));"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "PROMPT uses numbered placeholders {0}, {1}… and files are passed as FILE objects from TO_FILE(stage, path). PROMPT does not know named placeholders {{a}}, and a bare path string is not a FILE. Bind variables ? and :1 are not PROMPT syntax, and AI_COMPLETE does not accept files as extra arguments in the string variant.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/prompt"
+  },
+  {
+   "id": "D1-Q29",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A semantic model owner must make sure Cortex Analyst does not answer questions about individual employees' salaries and instead refers users to HR. Where in the semantic model / semantic view should this be defined?",
+   "options": [
+    "filters on the EMPLOYEES logical table",
+    "module_custom_instructions.sql_generation (AI_SQL_GENERATION)",
+    "module_custom_instructions.question_categorization (AI_QUESTION_CATEGORIZATION)",
+    "verified_queries with a question about salaries and an empty SQL statement"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: question_categorization (AI_QUESTION_CATEGORIZATION in a semantic view) is applied before SQL generation and decides whether a question is answered, rejected, or needs clarification; topics to refuse go here. A – filters are named, reusable WHERE conditions (name, synonyms, description, expr, e.g. 'north_america' → region = 'NA'); they help build correct SQL but do not block topics. B – sql_generation controls HOW SQL is written (format, default filters, calculations), not WHETHER to answer. D – verified queries hold question + verified SQL pairs. Note: instructions are LLM guidance, not a security boundary; enforce data access with RBAC, row access and masking policies.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/custom-instructions"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D1-F01",
+   "objective": "1.1",
+   "front": "New names after Summit 2026: Snowflake Intelligence and Cortex Code?",
+   "back": "Snowflake Intelligence → Snowflake CoWork; Cortex Code → Snowflake CoCo. SQL objects kept the old names (SNOWFLAKE INTELLIGENCE, CLI command cortex, parameters CORTEX_CODE_*)."
+  },
+  {
+   "id": "D1-F02",
+   "objective": "1.1",
+   "front": "Search vs Analyst vs Agent vs AI_COMPLETE — when to use which?",
+   "back": "Search = RAG and hybrid search over text; Analyst = text-to-SQL over a semantic view; Agent = orchestration of multiple tools (numbers + documents + actions); AI_COMPLETE and other AI functions = batch transformations in SQL/pipelines."
+  },
+  {
+   "id": "D1-F03",
+   "objective": "1.2",
+   "front": "Cortex Search default embedding model and its parameters",
+   "back": "snowflake-arctic-embed-m-v1.5: 768 dimensions, 512-token window, English. For non-English content choose snowflake-arctic-embed-l-v2.0 (1024 dim., multilingual) or the -8k variant."
+  },
+  {
+   "id": "D1-F04",
+   "objective": "1.2",
+   "front": "Required clauses of CREATE CORTEX SEARCH SERVICE (single-index)",
+   "back": "ON <search_column>, ATTRIBUTES (per the docs), WAREHOUSE = …, TARGET_LAG = '<n> {seconds|minutes|hours|days}', AS <query>. Optional: PRIMARY KEY, EMBEDDING_MODEL, REFRESH_MODE, INITIALIZE, FULL_INDEX_BUILD_INTERVAL_DAYS, REQUEST_LOGGING, AUTO_SUSPEND, COMMENT."
+  },
+  {
+   "id": "D1-F05",
+   "objective": "1.2",
+   "front": "Which Cortex Search parameters cannot be changed with ALTER?",
+   "back": "EMBEDDING_MODEL, REFRESH_MODE and INITIALIZE. Changing them = CREATE OR REPLACE (data is unavailable until the new index is built)."
+  },
+  {
+   "id": "D1-F06",
+   "objective": "1.2",
+   "front": "Cortex Search: defaults of REFRESH_MODE, INITIALIZE, AUTO_SUSPEND",
+   "back": "REFRESH_MODE = INCREMENTAL (requires change tracking), INITIALIZE = ON_CREATE (synchronous build; ON_SCHEDULE = at the first refresh), AUTO_SUSPEND = NULL (off), minimum 1800 s."
+  },
+  {
+   "id": "D1-F07",
+   "objective": "1.2",
+   "front": "Privileges: create and query Cortex Search",
+   "back": "Create: CORTEX_USER or CORTEX_EMBED_USER + CREATE CORTEX SEARCH SERVICE on the schema + SELECT on the source + USAGE on the warehouse. Query: USAGE on the service, DB and schema (owner's rights). OPERATE = suspend/resume."
+  },
+  {
+   "id": "D1-F08",
+   "objective": "1.2",
+   "front": "Cortex Search filter operators",
+   "back": "@eq, @contains (ARRAY only), @gte, @lte (number, DATE/TIMESTAMP), @primarykey; logical @and, @or, @not. You can filter only on ATTRIBUTES columns."
+  },
+  {
+   "id": "D1-F09",
+   "objective": "1.2",
+   "front": "SEARCH_PREVIEW vs REST/Python",
+   "back": "SNOWFLAKE.CORTEX.SEARCH_PREVIEW('svc','{json}') = testing/validation only, string literals, higher latency, max 300 KB. REST …/cortex-search-services/{name}:query and the Python API = production, max 10 MB. limit default 10, max 1000."
+  },
+  {
+   "id": "D1-F10",
+   "objective": "1.2",
+   "front": "Cortex Search limits and auto-suspend on errors",
+   "back": "< 400M rows; 20 QPS / service, 140 QPS / account (HTTP 429); 5 failed refreshes in a row → indexing suspended → ALTER … RESUME INDEXING; cloning not supported; warehouse max MEDIUM."
+  },
+  {
+   "id": "D1-F11",
+   "objective": "1.1",
+   "front": "Cortex Fine-tuning — syntax and conditions",
+   "back": "SNOWFLAKE.CORTEX.FINETUNE('CREATE', 'name', 'llama3.1-8b', 'SELECT prompt, completion FROM t' [, validation query] [, '{\"max_epochs\": 1-10}']) → job ID ft_…; model in the Model Registry; privileges CORTEX_USER + CREATE MODEL; inference via AI_COMPLETE; no cross-region; deprecation Q1 2027 (→ Cortex Training)."
+  },
+  {
+   "id": "D1-F12",
+   "objective": "1.2",
+   "front": "Multi-index Cortex Search — syntax",
+   "back": "TEXT INDEXES col1, col2 (keyword) + VECTOR INDEXES col (model='…') | col (your own VECTOR) | col (query_model='…'). Query: multi_index_query {\"col\": [{\"text\": \"…\"}]}."
+  },
+  {
+   "id": "D1-F13",
+   "objective": "1.2",
+   "front": "Cortex Analyst REST endpoints",
+   "back": "POST /api/v2/cortex/analyst/message (messages + exactly one of semantic_view | semantic_model_file | semantic_model | semantic_models, stream) and POST /api/v2/cortex/analyst/feedback (request_id, positive, feedback_message)."
+  },
+  {
+   "id": "D1-F14",
+   "objective": "1.2",
+   "front": "Content types in a Cortex Analyst response",
+   "back": "text, sql (statement + confidence.verified_query_used), suggestions (only for an ambiguous question; mutually exclusive with sql). Analyst does not execute the SQL; the client does."
+  },
+  {
+   "id": "D1-F15",
+   "objective": "1.2",
+   "front": "Roles and parameter for Cortex Analyst",
+   "back": "SNOWFLAKE.CORTEX_USER or SNOWFLAKE.CORTEX_ANALYST_USER + SELECT on the semantic view. Disable: ALTER ACCOUNT SET ENABLE_CORTEX_ANALYST = FALSE (default TRUE). Billing per processed message (HTTP 200 only)."
+  },
+  {
+   "id": "D1-F16",
+   "objective": "1.2",
+   "front": "Semantic view: concepts",
+   "back": "Logical tables (entities), relationships (joins), facts (row-level values), dimensions (categories/time), metrics (aggregations), synonyms (for the LLM only, cannot be used as references). PRIVATE facts/metrics cannot be queried."
+  },
+  {
+   "id": "D1-F17",
+   "objective": "1.2",
+   "front": "Clause order of CREATE SEMANTIC VIEW",
+   "back": "IMPORTS → TABLES → RELATIONSHIPS → FACTS → DIMENSIONS → METRICS → COMMENT → EXECUTE AS → AI_SQL_GENERATION → AI_QUESTION_CATEGORIZATION → AI_VERIFIED_QUERIES → MAX_STALENESS → TAG → COPY GRANTS. Required: TABLES/IMPORTS + DIMENSIONS/METRICS."
+  },
+  {
+   "id": "D1-F18",
+   "objective": "1.2",
+   "front": "How do you query a semantic view in SQL?",
+   "back": "SELECT * FROM SEMANTIC_VIEW(db.sch.sv DIMENSIONS t.region METRICS t.total_sales); the role needs SELECT ON SEMANTIC VIEW (with EXECUTE AS OWNER, not on the base tables)."
+  },
+  {
+   "id": "D1-F19",
+   "objective": "1.2",
+   "front": "YAML ↔ semantic view conversion",
+   "back": "SYSTEM$CREATE_SEMANTIC_VIEW_FROM_YAML (YAML → object), SYSTEM$READ_YAML_FROM_SEMANTIC_VIEW (object → YAML). Legacy YAML on a stage still works; semantic views are recommended."
+  },
+  {
+   "id": "D1-F20",
+   "objective": "1.2",
+   "front": "Verified query — fields and rules",
+   "back": "name, question, sql (required); verified_at (epoch s), verified_by, use_as_onboarding_question. The SQL uses logical names, tables with the __ prefix (e.g. __orders). In DDL: AI_VERIFIED_QUERIES (… ONBOARDING_QUESTION TRUE …)."
+  },
+  {
+   "id": "D1-F21",
+   "objective": "1.2",
+   "front": "Custom instructions: sql_generation vs question_categorization",
+   "back": "module_custom_instructions.sql_generation (= AI_SQL_GENERATION): format, default filters, calculations. question_categorization (= AI_QUESTION_CATEGORIZATION): reject a topic, ask for clarification. Legacy custom_instructions → migrate to sql_generation."
+  },
+  {
+   "id": "D1-F22",
+   "objective": "1.2",
+   "front": "Semantic View Autopilot — inputs",
+   "back": "Description, SQL examples (valid → verified queries), Tableau (TWB/TWBX/TDS/TDSX), Power BI (.pbit/.pbix), YAML, query history (suggestions for relationships and VQs). Snowsight: Workspaces » Add new » Semantic View; fine-tuning in Semantic Studio."
+  },
+  {
+   "id": "D1-F23",
+   "objective": "1.2",
+   "front": "CREATE AGENT — spec skeleton",
+   "back": "CREATE AGENT … FROM SPECIFICATION $$ models: {orchestration: auto} orchestration: {budget: {seconds, tokens}} instructions: {response, orchestration, sample_questions} tools: [tool_spec {type, name, description}] tool_resources: {<tool name>: {…}} $$; spec max 100,000 B."
+  },
+  {
+   "id": "D1-F24",
+   "objective": "1.2",
+   "front": "Tool types and tool_resources in a Cortex Agent",
+   "back": "cortex_analyst_text_to_sql → semantic_view OR semantic_model_file + execution_environment {type: warehouse, warehouse}; cortex_search → search_service, max_results, filter, id_column, title_column; generic → procedure/function, identifier; web_search (enable on the account)."
+  },
+  {
+   "id": "D1-F25",
+   "objective": "1.2",
+   "front": "Agent REST endpoints",
+   "back": "With an object: POST /api/v2/databases/{db}/schemas/{s}/agents/{name}:run. Without an object: POST /api/v2/cortex/agent:run (config in every request). Threads: thread_id + parent_message_id (0 = first). Limit 1,000 req/min per account."
+  },
+  {
+   "id": "D1-F26",
+   "objective": "1.2",
+   "front": "Least-privilege role for calling an agent / CoCo in Snowsight",
+   "back": "SNOWFLAKE.CORTEX_AGENT_USER (alternative to CORTEX_USER) + USAGE on the agent + privileges on the tool objects. CoCo additionally needs CORTEX_CODE_SNOWSIGHT_DAILY_EST_CREDIT_LIMIT_PER_USER > 0."
+  },
+  {
+   "id": "D1-F27",
+   "objective": "1.2",
+   "front": "Snowflake CoWork — managing agent visibility",
+   "back": "CREATE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT; ALTER SNOWFLAKE INTELLIGENCE … ADD AGENT / DROP AGENT db.sch.agent; MODIFY = management, USAGE = see the list. Legacy (deprecated): schema SNOWFLAKE_INTELLIGENCE.AGENTS."
+  },
+  {
+   "id": "D1-F28",
+   "objective": "1.2",
+   "front": "Snowflake CoWork — user requirements and limits",
+   "back": "URL ai.snowflake.com; the user needs a default role and default warehouse; runs with the user's privileges; upload max 5 files < 50 MB; Deep Research up to ~10 min; memory ENABLE_AGENT_MEMORY (default TRUE)."
+  },
+  {
+   "id": "D1-F29",
+   "objective": "1.2",
+   "front": "CORTEX_ENABLED_CROSS_REGION — who, how, values",
+   "back": "ACCOUNTADMIN only, ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU' (account level). Values: DISABLED, ANY_REGION, AWS_GLOBAL/AZURE_GLOBAL/GCP_GLOBAL, AWS_US, AWS_EU, AWS_APJ, AZURE_US, AZURE_EU, GCP_US … (combine with commas)."
+  },
+  {
+   "id": "D1-F30",
+   "objective": "1.2",
+   "front": "Cross-region inference — billing, data, exceptions",
+   "back": "Credits in the requesting region, no egress, prompt/response not stored in the target region. Default used to be DISABLED (new orgs since 3/2026 ANY_REGION). Inference of fine-tuned models not supported (replicate the model)."
+  },
+  {
+   "id": "D1-F31",
+   "objective": "1.2",
+   "front": "Context window: what happens when it is exceeded?",
+   "back": "Input over the limit → error. Output over the limit → truncation. Cortex Search embedding → text truncated to the model window (hence chunks ≤ 512 tokens). Count tokens with AI_COUNT_TOKENS."
+  },
+  {
+   "id": "D1-F32",
+   "objective": "1.2",
+   "front": "PROMPT function",
+   "back": "PROMPT('template {0} {1}', expr0, expr1) → OBJECT {template, args}. Placeholders from 0; a missing argument = error, an extra one is OK; arguments can be FILE from TO_FILE. Preview. AI_COMPLETE with a prompt object has no response_format."
+  },
+  {
+   "id": "D1-F33",
+   "objective": "1.2",
+   "front": "Cortex Playground — where and limits",
+   "back": "Snowsight » AI & ML » AI Studio » Cortex Playground. Compare = 2 panels (2 models or 2 settings), Sync; temperature, top_p, max_tokens, Cortex Guard; table: 1 text column, max 100 rows; View Code = SQL. Role CORTEX_USER."
+  },
+  {
+   "id": "D1-F34",
+   "objective": "1.2",
+   "front": "Snowflake-managed MCP server — tool types and rules",
+   "back": "CREATE MCP SERVER … FROM SPECIFICATION $$ tools: … $$. Types: CORTEX_AGENT_RUN, CODING_AGENT, CORTEX_SEARCH_SERVICE_QUERY, CORTEX_ANALYST_MESSAGE (semantic views only), SYSTEM_EXECUTE_SQL, GENERIC. No ALTER (CREATE OR REPLACE drops grants), max 50 tools, tools capability only, USAGE ON MCP SERVER + privileges on objects, hostname with hyphens."
+  },
+  {
+   "id": "D1-F35",
+   "objective": "1.2",
+   "front": "MCP connectors vs CoCo CLI MCP vs CKE",
+   "back": "MCP connectors: CREATE API INTEGRATION … API_PROVIDER = external_mcp + CREATE EXTERNAL MCP SERVER (OAuth only; the agent calls Jira/GitHub/Salesforce…). CoCo CLI: cortex mcp add <name> <url> --transport http → ~/.snowflake/cortex/mcp.json, /mcp viewer. CKE: Cortex Search shared via the Marketplace (provider pays hosting, content threshold per 24 h, citations via SOURCE_URL)."
+  },
+  {
+   "id": "D1-F39",
+   "objective": "1.2",
+   "front": "Semantic model: filters vs question_categorization",
+   "back": "filters = named reusable WHERE conditions on a logical table (name, synonyms, description, expr) → help generate correct SQL. question_categorization (AI_QUESTION_CATEGORIZATION) = what NOT to answer / when to ask for clarification. sql_generation = HOW to write SQL. Not a security boundary → RBAC, row access, masking."
+  }
+ ]
+}

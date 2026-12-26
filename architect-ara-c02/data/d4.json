@@ -1,0 +1,1003 @@
+{
+ "domain": "D4",
+ "title": "Performance and Cost Optimization",
+ "weight": 26,
+ "questions": [
+  {
+   "id": "D4-Q01",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A nightly transformation runs on a MEDIUM Gen2 warehouse. The Query Profile of the slowest statement shows: (1) an Aggregate operator consuming 70 % of execution time, (2) 180 GB 'Bytes spilled to remote storage', (3) Partitions scanned 4,100 of 4,200, which is expected because the job processes the whole table. No other queries run on the warehouse. Which action will MOST improve this statement?",
+   "options": [
+    "Enable the query acceleration service with QUERY_ACCELERATION_MAX_SCALE_FACTOR = 16.",
+    "Resize the warehouse to a larger size (for example XLARGE) for this job.",
+    "Convert the warehouse to multi-cluster with MAX_CLUSTER_COUNT = 4.",
+    "Add search optimization on the GROUP BY columns of the source table."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: remote spilling means the operator ran out of memory and local SSD; a larger warehouse gives more memory per query. A: QAS offloads scan/filter work of eligible queries, it does not add memory for an aggregate that processes the whole table. C: more clusters help concurrency, a single query still runs on one cluster. D: SOS speeds up selective point lookups, not full-table aggregations.",
+   "source": "https://docs.snowflake.com/en/user-guide/ui-snowsight-activity"
+  },
+  {
+   "id": "D4-Q02",
+   "objective": "4.1",
+   "type": "single",
+   "q": "An analyst complains that a report joining ORDERS (50 M rows) to CUSTOMER_ADDRESSES (2 M rows) runs for an hour. The Query Profile shows the Join operator producing 9 billion output rows, followed by an Aggregate that reduces them to 40,000 rows. QUERY_INSIGHTS reports QUERY_INSIGHT_EXPLODING_JOIN. What should the Architect recommend first?",
+   "options": [
+    "Scale the warehouse up two sizes so the join fits in memory.",
+    "Enable the query acceleration service on the warehouse.",
+    "Review the join condition: customers have multiple address rows, so join on the correct key or deduplicate/pre-aggregate addresses before the join.",
+    "Define a clustering key on ORDERS.CUSTOMER_ID."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: output rows far above input rows is an exploding join, caused by a missing or non-unique join key; the fix is in the SQL (correct key, dedupe, pre-aggregate). A: more memory only makes a wrong join finish faster at higher cost. B: QAS accelerates large scans, not a row explosion in a join. D: clustering improves pruning of filters, it does not change join cardinality.",
+   "source": "https://docs.snowflake.com/en/sql-reference/account-usage/query_insights"
+  },
+  {
+   "id": "D4-Q03",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "A single-cluster LARGE warehouse is shared by BI dashboards and hourly ELT jobs. Observations: (1) WAREHOUSE_LOAD_HISTORY shows AVG_QUEUED_LOAD > 0 for most of the business day, (2) dashboard queries individually run in under 2 seconds and do not spill, (3) queueing peaks when the ELT jobs start at the top of each hour. Which combination of actions will reduce dashboard latency? (Select TWO)",
+   "options": [
+    "Move the BI workload to a multi-cluster warehouse in auto-scale mode with the STANDARD scaling policy.",
+    "Resize the shared warehouse to 4XLARGE.",
+    "Set STATEMENT_QUEUED_TIMEOUT_IN_SECONDS = 60 on the shared warehouse.",
+    "Run the ELT jobs on a separate warehouse sized for the transformations.",
+    "Enable search optimization on the dashboard fact tables."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: queueing with fast, non-spilling queries is a concurrency problem – scale out with multi-cluster (STANDARD starts clusters as soon as queries queue) and separate the ELT workload so it no longer competes. B: scaling up adds memory/CPU per query but is an expensive way to address queueing caused by another workload. C: the timeout only cancels queued queries, users would see errors. E: dashboard queries are already fast; SOS does not address queueing.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-multicluster"
+  },
+  {
+   "id": "D4-Q04",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A data science team trains an XGBoost model inside a Python stored procedure on 40 GB of feature data. On a LARGE standard warehouse the procedure fails with an out-of-memory error. The training library runs on a single node. Which configuration should the Architect choose?",
+   "options": [
+    "A Snowpark-optimized warehouse with RESOURCE_CONSTRAINT = 'MEMORY_16X'.",
+    "A multi-cluster standard warehouse with MAX_CLUSTER_COUNT = 4.",
+    "A standard Gen2 warehouse with the query acceleration service enabled.",
+    "An interactive warehouse with the training table attached."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: Snowpark-optimized warehouses provide up to 16x memory per node (MEMORY_16X = 256 GB) for single-node, memory-intensive Snowpark workloads such as ML training in stored procedures. B: extra clusters do not give a single procedure more memory. C: QAS offloads scan work of SQL queries, it does not help Python memory. D: interactive warehouses target sub-second queries and have a 5-second timeout and no CALL support.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-snowpark-optimized"
+  },
+  {
+   "id": "D4-Q05",
+   "objective": "4.1",
+   "type": "single",
+   "q": "Before enabling the query acceleration service on an Enterprise Edition warehouse, an Architect wants to know whether a specific slow query that ran yesterday would benefit and at which scale factor. What should be used?",
+   "options": [
+    "SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS with the table name of the query",
+    "EXPLAIN on the query text",
+    "SYSTEM$CLUSTERING_INFORMATION on the largest table in the query",
+    "SYSTEM$ESTIMATE_QUERY_ACCELERATION with the query ID"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: SYSTEM$ESTIMATE_QUERY_ACCELERATION takes a previous query ID and returns eligibility and estimated times at different scale factors (or a reason such as NO_LARGE_ENOUGH_SCAN). For all queries, ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE can be used. A: estimates SOS build/storage/maintenance costs. B: shows the plan, not QAS eligibility. C: reports clustering depth and overlaps, not acceleration potential.",
+   "source": "https://docs.snowflake.com/en/user-guide/query-acceleration-service"
+  },
+  {
+   "id": "D4-Q06",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "A retailer builds a customer-facing API that must answer selective lookups on ORDERS in well under a second for thousands of concurrent requests. The Architect proposes an interactive warehouse with an interactive table. Which statements about this design are correct? (Select TWO)",
+   "options": [
+    "The interactive table can be updated row by row with UPDATE and DELETE statements as orders change.",
+    "Queries that run longer than 5 seconds can be rerun automatically on a standard warehouse configured as FALLBACK_WAREHOUSE.",
+    "The interactive warehouse can use the ECONOMY scaling policy to save credits.",
+    "Interactive warehouses are billed per second with a 60-second minimum, so frequent suspend and resume is cheap.",
+    "The interactive table must be created with a CLUSTER BY clause and can be refreshed automatically with TARGET_LAG."
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: interactive warehouses enforce a fixed 5-second statement timeout; FALLBACK_WAREHOUSE reruns longer queries on a standard warehouse. Interactive tables require CLUSTER BY and support auto-refresh with TARGET_LAG (min 60 s). A: no UPDATE/DELETE – only INSERT OVERWRITE; change the source. C: interactive warehouses support only STANDARD. D: billing has a 1-hour minimum per resume and AUTO_SUSPEND must be at least 3600 s.",
+   "source": "https://docs.snowflake.com/en/user-guide/interactive"
+  },
+  {
+   "id": "D4-Q07",
+   "objective": "4.1",
+   "type": "single",
+   "q": "An organisation moves ad hoc analyst workloads to an Adaptive Warehouse to reduce tuning effort. The Architect must ensure no single statement can consume more than the equivalent of a LARGE warehouse. Which setting achieves this?",
+   "options": [
+    "WAREHOUSE_SIZE = 'LARGE'",
+    "MAX_CLUSTER_COUNT = 1 with SCALING_POLICY = 'ECONOMY'",
+    "MAX_QUERY_PERFORMANCE_LEVEL = 'LARGE'",
+    "QUERY_ACCELERATION_MAX_SCALE_FACTOR = 0"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: MAX_QUERY_PERFORMANCE_LEVEL is the per-statement ceiling of an Adaptive Warehouse (default XLARGE). A and B: Adaptive Warehouses do not use WAREHOUSE_SIZE or multi-cluster settings. D: QAS settings are not used either (QAS is included in compute), and 0 would mean no upper bound on a standard warehouse.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-adaptive"
+  },
+  {
+   "id": "D4-Q08",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "An Architect compares Gen1, Gen2 and Adaptive warehouses for a migration. Which statements are correct? (Select TWO)",
+   "options": [
+    "Converting an existing Gen1 warehouse to Gen2 automatically enables the query acceleration service.",
+    "Gen2 is not available for X5LARGE and X6LARGE sizes or for Snowpark-optimized warehouses.",
+    "Adaptive Warehouses do not use warehouse size, multi-cluster or QAS settings, and are billed per query based on resources used.",
+    "Adaptive Warehouses are available in Standard Edition accounts.",
+    "Snowflake Optima Indexing works on Gen1 warehouses at no additional cost."
+   ],
+   "answer": [
+    1,
+    2
+   ],
+   "explanation": "Correct B and C: Gen2 excludes X5L/X6L and applies only to standard warehouses; Adaptive Warehouses drop size/cluster/QAS/suspend settings and bill per query. A: only new Gen2 warehouses get QAS by default; converting does not enable it. D: Adaptive Compute requires Enterprise Edition or higher. E: Optima Indexing, Metadata and Planning require Gen2 standard or Adaptive warehouses.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-gen2"
+  },
+  {
+   "id": "D4-Q09",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A Gen2 warehouse serves an application that looks up single customers by CUSTOMER_EMAIL in a 6 TB table. Query insights sometimes show 'Snowflake Optima used', but lookup latency is inconsistent. The business requires predictable lookup performance with an index that is always current. What should the Architect do?",
+   "options": [
+    "Explicitly enable the search optimization service: ALTER TABLE … ADD SEARCH OPTIMIZATION ON EQUALITY(customer_email).",
+    "Switch the warehouse back to Gen1 so Optima Indexing is disabled.",
+    "Define CLUSTER BY (customer_email) on the table.",
+    "Create a materialized view filtered on CUSTOMER_EMAIL."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: Optima Indexing builds hidden indexes best-effort; for guaranteed freshness and predictable point-lookup performance Snowflake recommends applying search optimization directly. B: Gen1 removes Optima without adding any index. C: clustering on a near-unique column is costly and helps range pruning, not needle lookups. D: an MV cannot be parameterised per email and would duplicate the table.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-optima"
+  },
+  {
+   "id": "D4-Q10",
+   "objective": "4.1",
+   "type": "single",
+   "q": "Which statement about Snowflake Optima is correct?",
+   "options": [
+    "Optima Clustering is billed per compute-hour of reclustering, like Automatic Clustering Classic.",
+    "Optima Indexing has no additional cost and requires a Gen2 standard or Adaptive warehouse.",
+    "Optima must be enabled per table with ALTER TABLE … SET OPTIMA = TRUE.",
+    "All existing clustered tables were automatically switched to Optima Clustering on 1 September 2026."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Optima Indexing, Metadata and Planning run automatically on Gen2 or Adaptive warehouses; Indexing has no additional cost. A: Optima Clustering is billed per uncompressed GB ingested, not compute hours. C: there is no such parameter – Optima is automatic. D: only newly clustered tables from 1 Sep 2026 use Optima Clustering; existing ones stay on Clustering Classic.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-optima"
+  },
+  {
+   "id": "D4-Q11",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A 12 TB EVENTS table is loaded continuously from many sources, so rows arrive out of timestamp order. Most queries filter on a date range of EVENT_TS (TIMESTAMP_NTZ) and scan 95 % of partitions. The table is on Clustering Classic. Which clustering key is MOST appropriate?",
+   "options": [
+    "CLUSTER BY (event_id)",
+    "CLUSTER BY (event_ts)",
+    "CLUSTER BY (is_processed, event_ts)",
+    "CLUSTER BY (TO_DATE(event_ts))"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: for Clustering Classic, reduce very high cardinality with an expression that keeps ordering, such as TO_DATE(ts), which matches the date-range filters. A: a unique ID gives no benefit for date filters and is expensive. B: raw timestamps have very high cardinality and are costly to maintain. C: a boolean first gives minimal pruning and is not what queries filter on.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-clustering-keys"
+  },
+  {
+   "id": "D4-Q12",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "A support portal runs thousands of queries per hour against a 3 TB TICKETS table: (1) lookups by TICKET_NUMBER, (2) searches for a substring inside the free-text DESCRIPTION column. The account is Enterprise Edition and the Architect must control new serverless costs. Which combination of actions should be taken? (Select TWO)",
+   "options": [
+    "Define CLUSTER BY (ticket_number, description).",
+    "Enable the query acceleration service with an unlimited scale factor.",
+    "Run SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS for the planned columns before enabling the feature.",
+    "Create a materialized view containing only TICKET_NUMBER and DESCRIPTION.",
+    "Add search optimization ON EQUALITY(ticket_number), SUBSTRING(description)."
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: SOS supports equality point lookups and substring search; substring is computationally intensive, so estimate cost first with SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS. A: clustering on unique and free-text columns is expensive and doesn't help needle lookups. B: QAS targets large scans with aggregation, and unlimited scale is a cost risk. D: an MV would still need to be scanned in full for substring searches.",
+   "source": "https://docs.snowflake.com/en/user-guide/search-optimization/cost-estimation"
+  },
+  {
+   "id": "D4-Q13",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A finance mart needs a precomputed daily revenue table built from a join of SALES, PRODUCTS and FX_RATES. Data may be up to 30 minutes stale. Which object should the Architect use?",
+   "options": [
+    "A materialized view on SALES joined to PRODUCTS and FX_RATES",
+    "A dynamic table with TARGET_LAG = '30 minutes'",
+    "A secure view, relying on the result cache",
+    "A search optimization service on SALES"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: dynamic tables support joins and complex SQL with a declared freshness target. A: materialized views can query only one table – joins are not supported. C: a view recomputes each time; the result cache is invalidated by every change to the base data. D: SOS speeds up selective lookups, it does not precompute aggregates.",
+   "source": "https://docs.snowflake.com/en/user-guide/views-materialized"
+  },
+  {
+   "id": "D4-Q14",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A dashboard runs exactly the same SELECT every 15 minutes. The underlying table is loaded once per night. The dashboard warehouse has AUTO_SUSPEND = 60 and is currently suspended. What happens when the dashboard issues the query at 10:15?",
+   "options": [
+    "The result is returned from the result cache without resuming the warehouse, if the role has the required privileges and nothing else affecting the result changed.",
+    "The warehouse resumes and reads the data from the local disk cache.",
+    "The warehouse resumes because the result cache is only kept while the warehouse is running.",
+    "The query fails because cached results expire after 15 minutes."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: persisted results live in cloud services for 24 hours (extended on reuse up to 31 days) and do not need a running warehouse. B: the local disk cache was dropped when the warehouse suspended. C: the result cache is independent of warehouse state. D: retention is 24 hours, not 15 minutes.",
+   "source": "https://docs.snowflake.com/en/user-guide/querying-persisted-results"
+  },
+  {
+   "id": "D4-Q15",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "An Architect investigates why a repeated report query never reuses the result cache. Which conditions would prevent reuse? (Select TWO)",
+   "options": [
+    "The query contains RANDOM() in a column expression.",
+    "The query was last run 20 hours ago.",
+    "The warehouse was suspended between the two runs.",
+    "A COPY INTO statement loaded new rows into one of the queried tables between runs.",
+    "A different user with the same role and privileges runs the query."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: nondeterministic functions such as RANDOM and any change to the underlying table data prevent reuse. B: results are kept 24 hours (up to 31 days with reuse). C: the result cache is independent of the warehouse. E: reuse works across users if the role has the required privileges and the text is identical.",
+   "source": "https://docs.snowflake.com/en/user-guide/querying-persisted-results"
+  },
+  {
+   "id": "D4-Q16",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A BI warehouse receives a query roughly every 2–3 minutes during business hours. It is configured with AUTO_SUSPEND = 60. Users complain that many queries are slower than expected, and Query Profiles show a low 'Percentage scanned from cache'. What is the BEST change?",
+   "options": [
+    "Disable USE_CACHED_RESULT for BI users.",
+    "Convert the warehouse to multi-cluster with MAX_CLUSTER_COUNT = 3.",
+    "Lower MAX_CONCURRENCY_LEVEL to 2.",
+    "Increase AUTO_SUSPEND to around 10 minutes so the warehouse and its local disk cache stay warm between queries."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: suspending drops the local disk cache and each resume pays a 60-second minimum; with steady traffic a longer AUTO_SUSPEND keeps the cache warm and avoids repeated minimums. A: disabling the result cache makes things slower. B: there is no concurrency issue. C: lowering concurrency increases queueing and does nothing for cache warmth.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-considerations"
+  },
+  {
+   "id": "D4-Q17",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A REST service runs in Snowpark Container Services on a compute pool with AUTO_SUSPEND_SECS = 600. It is used only 8:00–18:00 on weekdays, but SNOWPARK_CONTAINER_SERVICES_HISTORY shows credits 24/7. Why, and what should be done?",
+   "options": [
+    "Compute pools ignore AUTO_SUSPEND_SECS; set MIN_NODES = 0 instead.",
+    "The pool is billed in the SUSPENDED state; drop and recreate it every morning.",
+    "The running service keeps the pool active; suspend the service outside business hours (for example with a scheduled task) so the pool can auto-suspend.",
+    "SPCS is billed per request; add a resource monitor on the compute pool."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: a compute pool auto-suspends only when no services run on it; a long-running service keeps nodes allocated and billed. Suspending the service lets AUTO_SUSPEND_SECS take effect. A: AUTO_SUSPEND_SECS works, but only with no running services. B: SUSPENDED pools have no running nodes and are not billed. D: billing is by nodes × time, and resource monitors cover warehouses only.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/working-with-compute-pool"
+  },
+  {
+   "id": "D4-Q18",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A warehouse runs a mix of large, memory-heavy transformations concurrently. Spilling increases when many run at the same time, and the team prefers that statements wait rather than spill. Which parameter change supports this goal?",
+   "options": [
+    "Lower MAX_CONCURRENCY_LEVEL on the warehouse.",
+    "Raise STATEMENT_TIMEOUT_IN_SECONDS on the warehouse.",
+    "Set SCALING_POLICY = 'ECONOMY'.",
+    "Set STATEMENT_QUEUED_TIMEOUT_IN_SECONDS = 0."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: MAX_CONCURRENCY_LEVEL caps concurrent statements per cluster; lowering it gives each statement more resources and queues the rest. B: the statement timeout only limits how long a statement may run. C: a scaling policy applies only to multi-cluster warehouses and favours fewer clusters. D: 0 means queued statements never time out; it does not change concurrency.",
+   "source": "https://docs.snowflake.com/en/sql-reference/parameters"
+  },
+  {
+   "id": "D4-Q19",
+   "objective": "4.2",
+   "type": "single",
+   "q": "A query filters a 4 TB SALES table with WHERE sale_date BETWEEN '2026-11-01' AND '2026-11-30'. The Query Profile shows Partitions scanned 41,800 of 42,000. What should the Architect check next to decide whether a clustering key would help?",
+   "options": [
+    "SYSTEM$ESTIMATE_QUERY_ACCELERATION for the query ID",
+    "WAREHOUSE_LOAD_HISTORY for the warehouse",
+    "SYSTEM$CLUSTERING_INFORMATION('sales', '(sale_date)') for average depth and overlaps",
+    "SYSTEM$PIPE_STATUS for the pipe that loads SALES"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: SYSTEM$CLUSTERING_INFORMATION reports average_depth, overlaps and the depth histogram for any column set, with or without a defined key – high depth confirms poor clustering on SALE_DATE. A: QAS eligibility, not pruning. B: shows load/queueing, not data layout. D: shows Snowpipe status, irrelevant to pruning.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-clustering-keys"
+  },
+  {
+   "id": "D4-Q20",
+   "objective": "4.2",
+   "type": "multi",
+   "q": "An operations team needs (1) to see queries that finished in the last 5 minutes in near real time, and (2) a 12-month trend of query elapsed times per warehouse, including warehouses that have since been dropped. Which sources meet these requirements? (Select TWO)",
+   "options": [
+    "SNOWFLAKE.ACCOUNT_USAGE.QUERY_INSIGHTS for the near-real-time view",
+    "The INFORMATION_SCHEMA.QUERY_HISTORY table function for the near-real-time view",
+    "The INFORMATION_SCHEMA.QUERY_HISTORY table function for the 12-month trend",
+    "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY for the 12-month trend",
+    "WAREHOUSE_METERING_HISTORY for per-query elapsed times"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: INFORMATION_SCHEMA table functions have no latency but short retention (QUERY_HISTORY 7 days); ACCOUNT_USAGE has latency (about 45 min for QUERY_HISTORY) but 365-day retention and includes dropped objects. A: QUERY_INSIGHTS has up to 90 minutes latency. C: 7-day retention cannot give a 12-month trend. E: metering is hourly credits per warehouse, not per-query times.",
+   "source": "https://docs.snowflake.com/en/sql-reference/account-usage"
+  },
+  {
+   "id": "D4-Q21",
+   "objective": "4.2",
+   "type": "single",
+   "q": "In WAREHOUSE_LOAD_HISTORY, which metric indicates that queries waited because the warehouse was overloaded (as opposed to waiting for the warehouse to resume or resize)?",
+   "options": [
+    "AVG_QUEUED_PROVISIONING",
+    "AVG_QUEUED_LOAD",
+    "AVG_BLOCKED",
+    "AVG_RUNNING"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: AVG_QUEUED_LOAD is the average number of queries queued because the warehouse was overloaded – the signal for scaling out. A: queued while compute was provisioned (resume/resize). C: queries blocked by a transaction lock. D: average running queries, not waiting.",
+   "source": "https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_load_history"
+  },
+  {
+   "id": "D4-Q22",
+   "objective": "4.2",
+   "type": "single",
+   "q": "A FinOps lead wants a weekly list of recurring query patterns across all warehouses that spill to remote storage, with Snowflake's own improvement suggestions. Which approach requires the least custom logic?",
+   "options": [
+    "Parse the JSON of GET_QUERY_OPERATOR_STATS for every query ID of the week.",
+    "Query WAREHOUSE_METERING_HISTORY and sort by credits.",
+    "Run SYSTEM$CLUSTERING_DEPTH on all large tables.",
+    "Query ACCOUNT_USAGE.QUERY_INSIGHTS filtered on insight_type_id = 'QUERY_INSIGHT_REMOTE_SPILLING' and group by query_parameterized_hash, using the SUGGESTIONS column."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: QUERY_INSIGHTS already classifies queries (WAREHOUSE topic: QUERY_INSIGHT_REMOTE_SPILLING) and includes MESSAGE and SUGGESTIONS; query_parameterized_hash groups recurring patterns. A: works per query but needs heavy custom logic. B: shows cost, not spilling. C: clustering depth is unrelated to spilling.",
+   "source": "https://docs.snowflake.com/en/sql-reference/account-usage/query_insights"
+  },
+  {
+   "id": "D4-Q23",
+   "objective": "4.2",
+   "type": "multi",
+   "q": "An Architect must notify a Slack channel whenever any query has been running for more than 30 minutes. Checks every 10 minutes are sufficient, and the solution should minimise cost for a condition that is rarely true. Which combination should be used? (Select TWO)",
+   "options": [
+    "A resource monitor with a NOTIFY trigger at 30 minutes of runtime",
+    "A task on a dedicated XSMALL warehouse that runs every minute and inserts into a log table",
+    "A scheduled alert created without the WAREHOUSE parameter (serverless) with SCHEDULE = '10 MINUTE'",
+    "A budget with a webhook notification integration",
+    "SYSTEM$SEND_SNOWFLAKE_NOTIFICATION in the alert action, using a webhook notification integration"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: a serverless alert (no WAREHOUSE, requires EXECUTE MANAGED ALERT) avoids warehouse minimum billing on each run, and SYSTEM$SEND_SNOWFLAKE_NOTIFICATION sends to a webhook such as Slack. A: resource monitors trigger on credit quotas, not on query runtime, and notify by email. B: a warehouse task every minute pays the 60-second minimum repeatedly and does not notify Slack. D: budgets track monthly credit spend, not individual query runtimes.",
+   "source": "https://docs.snowflake.com/en/user-guide/alerts"
+  },
+  {
+   "id": "D4-Q24",
+   "objective": "4.2",
+   "type": "single",
+   "q": "Developers added logger.info() calls to a Python UDF, but nothing appears in the account's active event table. The event table is correctly set. What is the MOST likely cause?",
+   "options": [
+    "LOG_LEVEL for the UDF (or its schema, database, account or session) is not set to INFO or a more verbose level.",
+    "Python UDFs cannot emit log messages; only stored procedures can.",
+    "TRACE_LEVEL must be set to ALWAYS for any logs to be captured.",
+    "Log messages are written only to ACCOUNT_USAGE.QUERY_HISTORY."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: log capture is controlled by LOG_LEVEL, which can be set on the account, database, schema, function/procedure or session; if it is below INFO (or OFF), info messages are discarded. B: UDFs and procedures both support logging. C: TRACE_LEVEL controls trace events (spans), not log messages. D: logs go to the event table, not query history.",
+   "source": "https://docs.snowflake.com/en/developer-guide/logging-tracing/logging"
+  },
+  {
+   "id": "D4-Q25",
+   "objective": "4.2",
+   "type": "single",
+   "q": "An auto-ingest pipe loads files from S3. Malformed files are skipped silently and the team only notices days later. They need an immediate push notification to their AWS SNS topic when Snowpipe hits load errors. What should the Architect configure?",
+   "options": [
+    "A scheduled task that calls SYSTEM$PIPE_STATUS every hour",
+    "A resource monitor on the pipe with a NOTIFY action",
+    "A notification integration for SNS and ERROR_INTEGRATION set on the pipe",
+    "Query ACCOUNT_USAGE.COPY_HISTORY daily"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: Snowpipe error notifications push error messages to a cloud messaging service through a notification integration referenced by the pipe's ERROR_INTEGRATION parameter. A and D: polling is delayed and requires custom logic; ACCOUNT_USAGE also has latency. B: resource monitors cover warehouse credits only, not pipes or errors.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-snowpipe-errors"
+  },
+  {
+   "id": "D4-Q26",
+   "objective": "4.2",
+   "type": "single",
+   "q": "QUERY_INSIGHTS repeatedly reports QUERY_INSIGHT_LIKE_WITH_LEADING_WILDCARD for queries such as WHERE product_name LIKE '%glass%' on a 2 TB PRODUCTS_HISTORY table. The queries return a handful of rows but scan almost all partitions. Which feature is designed for this pattern?",
+   "options": [
+    "A clustering key on PRODUCT_NAME",
+    "A materialized view on PRODUCT_NAME",
+    "A larger warehouse size",
+    "Search optimization ON SUBSTRING(product_name)"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: leading-wildcard LIKE cannot use min/max pruning; SOS supports substring and regex predicates and can skip partitions for selective matches. A: clustering sorts values, which doesn't help a match in the middle of the string. B: the MV would still be scanned fully. C: scales cost but not pruning.",
+   "source": "https://docs.snowflake.com/en/user-guide/search-optimization-service"
+  },
+  {
+   "id": "D4-Q27",
+   "objective": "4.2",
+   "type": "multi",
+   "q": "Automatic Clustering (Classic) credits on a large ORDERS table have tripled. The table receives small INSERT and UPDATE batches every minute, and its clustering key is (ORDER_TS) of type TIMESTAMP. Which combination of changes will reduce reclustering cost while keeping date-range pruning? (Select TWO)",
+   "options": [
+    "Batch DML into larger, less frequent loads.",
+    "Change the clustering key to an expression with lower cardinality, such as TO_DATE(order_ts).",
+    "Increase the size of the warehouse that loads the data so reclustering runs faster.",
+    "Also enable search optimization on ORDER_TS to share the maintenance work.",
+    "Run ALTER TABLE … RECLUSTER manually every hour in addition to Automatic Clustering."
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Correct A and B: frequent small DML repeatedly disturbs clustering; batching reduces churn, and a lower-cardinality key such as TO_DATE(ts) is cheaper to maintain on Clustering Classic. C: Automatic Clustering is serverless and doesn't use your warehouse. D: SOS adds its own maintenance cost and combining both on high-churn tables increases cost. E: manual reclustering is deprecated and adds cost.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-clustering-keys"
+  },
+  {
+   "id": "D4-Q28",
+   "objective": "4.2",
+   "type": "single",
+   "q": "Which function returns a JSON document with average_depth, average_overlaps, total_constant_partition_count, a partition depth histogram and the clustering version for a table?",
+   "options": [
+    "SYSTEM$CLUSTERING_DEPTH",
+    "SYSTEM$CLUSTERING_INFORMATION",
+    "SYSTEM$ESTIMATE_AUTOMATIC_CLUSTERING_COSTS",
+    "GET_QUERY_OPERATOR_STATS"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: SYSTEM$CLUSTERING_INFORMATION returns the full JSON (and shows whether the table uses Clustering Classic or Optima Clustering). A: returns only the average depth number. C: estimates credits for clustering. D: returns per-operator statistics of a query.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-clustering-keys"
+  },
+  {
+   "id": "D4-Q29",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "A manufacturer ingests two sources: (1) 30,000 sensor rows per second from Kafka that must be queryable within seconds, and (2) one 5 GB compressed CSV export per hour that lands in S3, needed within 10 minutes. The goal is to minimise cost and operations. Which combination should be used? (Select TWO)",
+   "options": [
+    "A COPY INTO task every minute on a dedicated MEDIUM warehouse for the CSV exports",
+    "Snowpipe for the sensor data, writing each Kafka message to a small file",
+    "A serverless task polling Kafka every 10 seconds",
+    "Snowpipe Streaming (high-performance architecture) for the sensor rows, billed per uncompressed GB ingested",
+    "Snowpipe with auto-ingest for the CSV exports, billed per GB without a warehouse"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct D and E: rows with second-level latency fit Snowpipe Streaming (flat rate per uncompressed GB), files landing in a stage fit auto-ingest Snowpipe (fixed credits per GB, no warehouse, no per-file fee). A: a warehouse resumed every minute pays the 60-second minimum around the clock for an hourly file. B: file-based Snowpipe adds ~1-minute latency and tiny files are inefficient. C: tasks cannot consume Kafka directly and polling adds cost.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowpipe-streaming/snowpipe-streaming-high-performance-cost"
+  },
+  {
+   "id": "D4-Q30",
+   "objective": "4.3",
+   "type": "single",
+   "q": "Forty small tasks each run every 5 minutes for about 8 seconds on a dedicated XSMALL warehouse. Their schedules are spread out so the warehouse resumes and suspends many times per hour. How should the Architect reduce cost?",
+   "options": [
+    "Convert them to serverless tasks so billing follows actual compute usage instead of a 60-second minimum per warehouse resume.",
+    "Increase the warehouse size to SMALL so each task finishes faster.",
+    "Set AUTO_SUSPEND = 0 on the warehouse.",
+    "Add a resource monitor with SUSPEND_IMMEDIATE at 100 %."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: Snowflake recommends serverless tasks for under-utilised warehouses with short tasks; warehouses bill a 60-second minimum at each resume. B: doubling credits per second does not remove the minimums. C: never suspending means paying 24/7. D: a monitor caps spend but stops the tasks instead of making them cheaper.",
+   "source": "https://docs.snowflake.com/en/user-guide/tasks-intro"
+  },
+  {
+   "id": "D4-Q31",
+   "objective": "4.3",
+   "type": "single",
+   "q": "On one day an account consumed 200 warehouse credits, 15 serverless credits (Snowpipe and automatic clustering) and 26 cloud services credits. How many cloud services credits are billed for that day?",
+   "options": [
+    "0",
+    "4.5",
+    "6",
+    "26"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the daily adjustment is the lesser of 10 % of warehouse credits (20) or the actual cloud services credits (26), so 26 − 20 = 6 are billed. Serverless credits are not part of the 10 % base. A: only if cloud services were ≤ 20. B: would wrongly include serverless credits in the base (10 % of 215 = 21.5). D: ignores the adjustment.",
+   "source": "https://docs.snowflake.com/en/user-guide/cost-understanding-compute"
+  },
+  {
+   "id": "D4-Q32",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "A FinOps team designs guardrails with resource monitors. Which statements are correct? (Select TWO)",
+   "options": [
+    "A SUSPEND_IMMEDIATE trigger cancels running statements and suspends the assigned warehouses.",
+    "A resource monitor can cap credits consumed by serverless tasks and Cortex AI functions.",
+    "Only ACCOUNTADMIN can create resource monitors and assign warehouses to them.",
+    "One warehouse can be assigned to several warehouse-level resource monitors.",
+    "Reaching a SUSPEND threshold also stops cloud services usage for the account."
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: SUSPEND_IMMEDIATE cancels running statements (SUSPEND lets them finish); only ACCOUNTADMIN creates monitors and assigns warehouses (MONITOR/MODIFY can be granted on a monitor). B: monitors work for warehouses only – serverless and AI need budgets. D: a warehouse belongs to at most one warehouse-level monitor. E: monitors can track but not suspend cloud services usage.",
+   "source": "https://docs.snowflake.com/en/user-guide/resource-monitors"
+  },
+  {
+   "id": "D4-Q33",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "The Sales department uses its own warehouses, serverless tasks, a Cortex Search service and a Snowflake CoWork agent. Requirements: (1) a monthly credit limit covering all these services for the department; (2) automatic suspension of the department's warehouses when the limit is reached. Which combination should be used? (Select TWO)",
+   "options": [
+    "An account-level resource monitor with SUSPEND_IMMEDIATE, because it includes serverless and AI credits",
+    "A custom budget whose resources are added by a COST_CENTER tag applied to the department's objects",
+    "STATEMENT_TIMEOUT_IN_SECONDS = 3600 on all department warehouses",
+    "A warehouse-level resource monitor on the Cortex Search service",
+    "A budget custom action (stored procedure) at the 100 % threshold that suspends the department's warehouses"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: custom budgets cover warehouses, serverless features and AI services and can include resources by tag; budgets don't stop spend by themselves, but custom actions call stored procedures at thresholds (e.g. to suspend warehouses). A: resource monitors cover warehouses only. C: limits single statements, not monthly spend. D: Cortex Search is not a warehouse and cannot be assigned to a monitor.",
+   "source": "https://docs.snowflake.com/en/user-guide/budgets"
+  },
+  {
+   "id": "D4-Q34",
+   "objective": "4.3",
+   "type": "single",
+   "q": "A Cortex Search service over 400 GB of product documents is used only during a quarterly planning week. Outside that week it receives no queries and no data changes, yet it still accrues credits every day. What is the cause and the remedy?",
+   "options": [
+    "Embedding tokens are billed daily for all rows; reduce the embedding dimension.",
+    "The refresh warehouse runs constantly; reduce TARGET_LAG to 1 minute.",
+    "Query costs are pre-billed; disable the result cache.",
+    "Serving is billed per GB/month of indexed data while the service is serving; suspend serving (ALTER CORTEX SEARCH SERVICE … SUSPEND SERVING) outside the planning week."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: Cortex Search serving compute is billed per GB/month of indexed data while serving, even with zero queries; suspending serving (and indexing) stops it. A: embedding tokens are charged only for inserted/updated rows. B: with no changes refreshes cost nothing, and a shorter lag only adds refresh checks. C: there are no pre-billed query costs.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-costs"
+  },
+  {
+   "id": "D4-Q35",
+   "objective": "4.3",
+   "type": "single",
+   "q": "A custom application calls the Cortex Analyst REST API directly (not through an agent). Which costs does it incur?",
+   "options": [
+    "Only token-based AI Credits for the semantic model size",
+    "A charge per successful message, plus virtual warehouse credits to run the generated SQL",
+    "Cortex Search serving credits per GB of the semantic view",
+    "Nothing beyond cloud services, because Analyst only generates SQL"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: the standalone Cortex Analyst API is billed per message (successful responses), and the generated SQL runs on a virtual warehouse. Inside Cortex Agents it is token-based. A: token billing applies via Agents. C: Analyst doesn't serve a search index (unless the semantic view uses Cortex Search for literals, which is billed separately). D: both message charges and warehouse credits apply.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/pricing"
+  },
+  {
+   "id": "D4-Q36",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "Leadership wants a monthly report of credits consumed by each Cortex Agent and by Snowflake CoWork, and wants to investigate latency and token usage of individual agent turns. Which sources should the Architect use? (Select TWO)",
+   "options": [
+    "WAREHOUSE_METERING_HISTORY, because agent tokens are billed to the warehouse",
+    "A resource monitor assigned to each agent",
+    "SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AGENT_USAGE_HISTORY and SNOWFLAKE_COWORK_USAGE_HISTORY for per-agent usage",
+    "Agent observability traces (Snowsight Observability pane or SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS) for per-turn latency and token usage",
+    "QUERY_ACCELERATION_HISTORY, because agents run on serverless QAS"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: per-agent usage is in CORTEX_AGENT_USAGE_HISTORY and SNOWFLAKE_COWORK_USAGE_HISTORY; per-turn spans (planning, tools, SQL, response) with latency and token metadata come from AI observability events. A: tokens are AI Credits, not warehouse credits (only tool SQL uses the warehouse). B: resource monitors cover warehouses only. E: agents don't run on QAS.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/pricing"
+  },
+  {
+   "id": "D4-Q37",
+   "objective": "4.3",
+   "type": "single",
+   "q": "An ACCOUNTADMIN wants every user limited to 5 estimated credits per rolling 24 hours in the Cortex Code CLI, except a lead engineer who may use 20. Which configuration meets this?",
+   "options": [
+    "ALTER ACCOUNT SET CORTEX_CODE_CLI_DAILY_EST_CREDIT_LIMIT_PER_USER = 5; then ALTER USER lead SET CORTEX_CODE_CLI_DAILY_EST_CREDIT_LIMIT_PER_USER = 20;",
+    "Create a resource monitor with CREDIT_QUOTA = 5 and FREQUENCY = DAILY assigned to the CLI.",
+    "ALTER ACCOUNT SET CORTEX_CODE_CLI_DAILY_EST_CREDIT_LIMIT_PER_USER = -1; the -1 value applies a default limit of 5.",
+    "Revoke SNOWFLAKE.CORTEX_USER from PUBLIC and grant it only to the lead engineer."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: the per-surface parameter is set at account level for all users and overridden per user with ALTER USER; only ACCOUNTADMIN can set it. B: resource monitors only cover warehouses. C: -1 (default) means no limit; 0 blocks the surface. D: removes access entirely instead of setting limits.",
+   "source": "https://docs.snowflake.com/en/user-guide/cortex-code/credit-usage-limit"
+  },
+  {
+   "id": "D4-Q38",
+   "objective": "4.3",
+   "type": "single",
+   "q": "A team stores 1024-dimension embeddings for 80 million product reviews in a VECTOR column and rebuilds all embeddings every night with AI_EMBED, although only about 0.5 % of reviews change daily. Which statement correctly describes the cost and the fix?",
+   "options": [
+    "VECTOR columns are billed as Cortex Search serving per GB/month; move them to a standard VARCHAR column.",
+    "AI_EMBED is billed on input and output tokens; switch to AI_COMPLETE to generate vectors.",
+    "Embedding storage is free; only the warehouse running AI_EMBED costs credits.",
+    "AI_EMBED is billed per input token and the VECTOR column is ordinary table storage; embed only new or changed rows incrementally (for example with a stream or incremental dynamic table)."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: embedding functions bill input tokens only and vectors are standard storage, so re-embedding unchanged rows wastes ~99.5 % of the token spend. A: serving per GB/month applies to Cortex Search services, not to a table column. B: embeddings bill input only, and AI_COMPLETE is not an embedding function. C: vectors consume regular storage, and tokens are billed on top of the warehouse.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/pricing"
+  },
+  {
+   "id": "D4-Q39",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "A company must charge back compute to departments. Finance and HR have dedicated warehouses; Marketing and Sales share one warehouse through a BI tool that can set session parameters. Which combination provides accurate attribution? (Select TWO)",
+   "options": [
+    "Tag the dedicated warehouses with a COST_CENTER object tag and join WAREHOUSE_METERING_HISTORY with TAG_REFERENCES.",
+    "Create a resource monitor per department and read its used credits.",
+    "Use the INFORMATION_SCHEMA.WAREHOUSE_METERING_HISTORY function for the monthly report.",
+    "Move each department into its own Snowflake account.",
+    "Have the BI tool set QUERY_TAG per department and aggregate QUERY_ATTRIBUTION_HISTORY by query tag for the shared warehouse."
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct A and E: dedicated warehouses are attributed by object tags joined to metering; shared warehouses need per-query attribution via QUERY_TAG and QUERY_ATTRIBUTION_HISTORY. B: a monitor on a shared warehouse can't split credits between departments. C: the function has 14-day retention and needs no tags, so it can't attribute by department. D: possible but excessive operational overhead.",
+   "source": "https://docs.snowflake.com/en/user-guide/cost-attributing"
+  },
+  {
+   "id": "D4-Q40",
+   "objective": "4.3",
+   "type": "single",
+   "q": "A pipeline consists of three chained dynamic tables: STG_ORDERS → INT_ORDERS → MART_SALES. Only MART_SALES is queried, and it must be no more than 15 minutes stale. How should TARGET_LAG be configured to minimise refreshes?",
+   "options": [
+    "TARGET_LAG = '1 minute' on all three tables",
+    "TARGET_LAG = '15 minutes' on STG_ORDERS and DOWNSTREAM on MART_SALES",
+    "TARGET_LAG = DOWNSTREAM on STG_ORDERS and INT_ORDERS, TARGET_LAG = '15 minutes' on MART_SALES",
+    "TARGET_LAG = DOWNSTREAM on all three tables"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: intermediate tables with DOWNSTREAM refresh only when a downstream table needs them, so the final table's 15-minute lag drives the whole chain. A: refreshes far more often than needed. B: reversed – the queried table needs the explicit lag. D: with no explicit lag at the end, nothing triggers scheduled refreshes.",
+   "source": "https://docs.snowflake.com/en/user-guide/dynamic-tables-target-lag"
+  },
+  {
+   "id": "D4-Q41",
+   "objective": "4.3",
+   "type": "single",
+   "q": "An Architect maps four workloads to compute: (W1) hourly ELT with predictable volume that the team tunes carefully, (W2) a customer-facing dashboard needing sub-second, highly concurrent selective queries, (W3) unpredictable ad hoc analyst queries with a small ops team (Enterprise Edition), (W4) single-node Python model training needing 200 GB of memory. Which mapping is MOST appropriate?",
+   "options": [
+    "W1 Adaptive, W2 multi-cluster Gen1 XLARGE, W3 Snowpark-optimized, W4 Gen2 standard 4XLARGE",
+    "W1 Gen2 standard, W2 interactive warehouse with interactive tables, W3 Adaptive Warehouse, W4 Snowpark-optimized MEMORY_16X",
+    "W1 interactive warehouse, W2 Adaptive Warehouse, W3 Gen1 standard with QAS, W4 SPCS GPU pool",
+    "W1 Snowpark-optimized, W2 Gen2 standard XSMALL, W3 interactive warehouse, W4 Adaptive Warehouse"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Gen2 standard gives full control for tuned ELT; interactive warehouses/tables target sub-second high-concurrency queries; Adaptive minimises ops for unpredictable workloads; Snowpark-optimized MEMORY_16X provides 256 GB on one node. A, C, D misplace workloads: interactive warehouses have a 5-second timeout (bad for ELT), Snowpark-optimized brings no benefit to SQL dashboards or ELT, a standard warehouse doesn't provide 200 GB for a single Python process, and a GPU pool is unnecessary for XGBoost-style CPU training.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-adaptive"
+  },
+  {
+   "id": "D4-Q42",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "A team serves a custom model from Snowpark Container Services. Monthly compute pool costs are unpredictable because autoscaling occasionally adds many nodes, and the pool keeps running nights and weekends when the inference service is idle. Which combination of actions will control cost? (Select TWO)",
+   "options": [
+    "Assign a resource monitor with SUSPEND at 100 % to the compute pool.",
+    "Set MAX_NODES on the compute pool to cap autoscaling.",
+    "Switch the pool to a GPU instance family so requests finish faster.",
+    "Suspend the service when idle and set AUTO_SUSPEND_SECS on the pool so it suspends when no services run.",
+    "Keep the pool in STARTING state overnight, because STARTING is not billed."
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: MAX_NODES caps how far Snowflake can scale the pool; a pool can auto-suspend only when no services run on it. A: resource monitors cover warehouses only – use budgets for SPCS. C: GPU families are more expensive and not needed for CPU-bound inference. E: STARTING is a transient state, not a way to park a pool.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/working-with-compute-pool"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D4-F01",
+   "objective": "4.1",
+   "front": "Query Profile: 'Bytes spilled to remote storage' – meaning and fix?",
+   "back": "Operator memory and local SSD were exhausted; data written to cloud storage (very slow). Fix: scale up (more memory per query), reduce data processed, or Snowpark-optimized for Python memory. Multi-cluster does NOT help."
+  },
+  {
+   "id": "D4-F02",
+   "objective": "4.1",
+   "front": "Exploding join – how to recognise and fix?",
+   "back": "Join output rows ≫ input rows in Query Profile; insight QUERY_INSIGHT_EXPLODING_JOIN. Fix the SQL: correct/unique join key, dedupe or pre-aggregate before joining. Scaling up only hides it."
+  },
+  {
+   "id": "D4-F03",
+   "objective": "4.1",
+   "front": "QUERY_INSIGHTS view – latency and key columns?",
+   "back": "SNOWFLAKE.ACCOUNT_USAGE.QUERY_INSIGHTS, latency up to 90 min. Columns: query_id, query_parameterized_hash, warehouse_name, insight_type_id, insight_topic (TABLE_SCAN, JOIN, AGGREGATION, UNION, WAREHOUSE), message, suggestions, is_opportunity."
+  },
+  {
+   "id": "D4-F04",
+   "objective": "4.1",
+   "front": "Queued time in QUERY_HISTORY – three columns?",
+   "back": "QUEUED_OVERLOAD_TIME (warehouse busy → scale out), QUEUED_PROVISIONING_TIME (resume/resize), QUEUED_REPAIR_TIME (node repair)."
+  },
+  {
+   "id": "D4-F05",
+   "objective": "4.1",
+   "front": "Snowflake Optima – four components?",
+   "back": "Indexing (hidden SOS-based indexes for repetitive point lookups, free, best-effort), Metadata (extra pruning metadata e.g. for UPPER/LOWER predicates), Planning (learned join order), Clustering (successor of Automatic Clustering, per GB ingested). Indexing/Metadata/Planning need Gen2 or Adaptive."
+  },
+  {
+   "id": "D4-F06",
+   "objective": "4.1",
+   "front": "Optima Clustering vs Clustering Classic?",
+   "back": "Optima: new clustered tables from 1 Sep 2026, billed per uncompressed GB ingested, key up to 1 KB, faster on new data. Classic: existing tables, compute-based, first 5 bytes per key column. Version shown in SYSTEM$CLUSTERING_INFORMATION."
+  },
+  {
+   "id": "D4-F07",
+   "objective": "4.1",
+   "front": "STANDARD vs ECONOMY scaling policy?",
+   "back": "STANDARD (default): starts a cluster as soon as queries queue – minimises queueing. ECONOMY: starts a cluster only if load keeps it busy ≥ 6 min; shuts down when < 6 min work remains – saves credits, tolerates queueing."
+  },
+  {
+   "id": "D4-F08",
+   "objective": "4.1",
+   "front": "Maximized vs Auto-scale multi-cluster mode?",
+   "back": "Maximized: MIN = MAX > 1, all clusters always run, scaling policy ignored. Auto-scale: MAX > MIN, clusters added/removed by load. Enterprise Edition+. Max credits/h = size credits × MAX_CLUSTER_COUNT."
+  },
+  {
+   "id": "D4-F09",
+   "objective": "4.1",
+   "front": "MAX_CONCURRENCY_LEVEL – effect of lowering it?",
+   "back": "Fewer concurrent statements per cluster (default 8): each statement gets more resources (less spilling), more queueing or more clusters started on multi-cluster warehouses."
+  },
+  {
+   "id": "D4-F10",
+   "objective": "4.1",
+   "front": "STATEMENT_QUEUED_TIMEOUT_IN_SECONDS vs STATEMENT_TIMEOUT_IN_SECONDS?",
+   "back": "Queued timeout cancels statements waiting in the queue (0 = never) – does not fix queueing. Statement timeout cancels running statements (default 2 days) – protects against runaway cost."
+  },
+  {
+   "id": "D4-F11",
+   "objective": "4.1",
+   "front": "QAS – eligibility and parameters?",
+   "back": "Large scans with aggregation or selective filters (also large INSERT/CTAS/COPY scans). ENABLE_QUERY_ACCELERATION = TRUE, QUERY_ACCELERATION_MAX_SCALE_FACTOR (default 8, 0 = no limit). Enterprise+. Serverless credits in QUERY_ACCELERATION_HISTORY."
+  },
+  {
+   "id": "D4-F12",
+   "objective": "4.1",
+   "front": "When is QAS ON by default?",
+   "back": "On NEW Gen2 standard warehouses and NEW multi-cluster warehouses (scale factor 8). Converting Gen1→Gen2 or single→multi-cluster does NOT enable it."
+  },
+  {
+   "id": "D4-F13",
+   "objective": "4.1",
+   "front": "Snowpark-optimized RESOURCE_CONSTRAINT options?",
+   "back": "MEMORY_1X(_x86) 16 GB min XS; MEMORY_16X(_x86) 256 GB min M (default); MEMORY_64X(_x86) 1 TB min L (AWS preview only). Slower start/resume; for single-node memory-heavy Snowpark (ML training)."
+  },
+  {
+   "id": "D4-F14",
+   "objective": "4.1",
+   "front": "Interactive warehouse – key limits?",
+   "back": "5-second statement timeout (FALLBACK_WAREHOUSE for longer queries), AUTO_SUSPEND ≥ 3600 s, 1-hour minimum billing per resume, resize only when suspended, STANDARD policy only, up to 100 tables attached for warming, no CALL or ->>."
+  },
+  {
+   "id": "D4-F15",
+   "objective": "4.1",
+   "front": "Interactive table – how to create and limits?",
+   "back": "CREATE INTERACTIVE TABLE … CLUSTER BY (…) [TARGET_LAG ≥ 60 s, WAREHOUSE, INITIALIZATION_WAREHOUSE] AS SELECT …; no UPDATE/DELETE (only INSERT OVERWRITE), no streams, no ADD/DROP COLUMN, no Fail-safe, no query insights."
+  },
+  {
+   "id": "D4-F16",
+   "objective": "4.1",
+   "front": "Adaptive Warehouse – parameters?",
+   "back": "CREATE ADAPTIVE WAREHOUSE … MAX_QUERY_PERFORMANCE_LEVEL (per-statement ceiling XSMALL–X4LARGE, default XLARGE), QUERY_THROUGHPUT_MULTIPLIER (0 = unlimited or ≥ 2, default 2). No size, clusters, QAS or suspend settings. Enterprise+, billed per query."
+  },
+  {
+   "id": "D4-F17",
+   "objective": "4.1",
+   "front": "Gen2 standard warehouse – how to create and limits?",
+   "back": "GENERATION = '2' or RESOURCE_CONSTRAINT = STANDARD_GEN_2 (default where available). Not X5L/X6L, not Snowpark-optimized, not all regions; DR secondary region must support Gen2. Faster DML and scans; enables Optima."
+  },
+  {
+   "id": "D4-F18",
+   "objective": "4.1",
+   "front": "SPCS compute pool – cost-relevant parameters?",
+   "back": "MIN_NODES, MAX_NODES (caps autoscaling), INSTANCE_FAMILY (CPU_X64_*, HIGHMEM_*, GPU_NV_*), AUTO_RESUME, AUTO_SUSPEND_SECS, INITIALLY_SUSPENDED. A running service keeps the pool active."
+  },
+  {
+   "id": "D4-F19",
+   "objective": "4.1",
+   "front": "When to define a clustering key?",
+   "back": "Multi-TB table, selective queries filtering/sorting on the same columns, queried often and changed rarely. 3–4 columns max, lowest → highest cardinality. Not for unique columns or trickle DML; not on hybrid tables."
+  },
+  {
+   "id": "D4-F20",
+   "objective": "4.1",
+   "front": "SOS – supported predicates?",
+   "back": "Equality/IN point lookups, SEARCH/SEARCH_IP, substring and regex (LIKE, ILIKE, RLIKE), VARIANT/OBJECT/ARRAY elements, structured types, GEOGRAPHY functions, conjunctions; also DELETE/UPDATE/MERGE. Not when the column is cast. Enterprise+."
+  },
+  {
+   "id": "D4-F21",
+   "objective": "4.1",
+   "front": "SOS cost components?",
+   "back": "Storage of the search access path (~¼ of table, up to full size for unique columns) + build compute + maintenance compute ∝ churn, serverless per second. Estimate with SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS (±50 %)."
+  },
+  {
+   "id": "D4-F22",
+   "objective": "4.1",
+   "front": "Materialized view limitations?",
+   "back": "Single table (no joins), no UDFs, window functions, HAVING, ORDER BY, LIMIT, nested subqueries; limited deterministic aggregates; no DML; not tracked by resource monitors; Enterprise+. Serverless maintenance + storage."
+  },
+  {
+   "id": "D4-F23",
+   "objective": "4.1",
+   "front": "MV vs dynamic table?",
+   "back": "MV: one table, always current, serverless, optimizer rewrite. DT: joins and pipelines, TARGET_LAG freshness (min 1 min or DOWNSTREAM), refreshes on your warehouse, no rewrite."
+  },
+  {
+   "id": "D4-F24",
+   "objective": "4.1",
+   "front": "Result cache – lifetime and reuse conditions?",
+   "back": "24 h, each reuse resets up to 31 days. Identical query text, no RANDOM/UUID_STRING/external functions/hybrid tables, data unchanged, role privileges, same config. No warehouse needed. USE_CACHED_RESULT parameter."
+  },
+  {
+   "id": "D4-F25",
+   "objective": "4.1",
+   "front": "Three cache layers?",
+   "back": "Result cache (cloud services, 24 h–31 d), local disk/warehouse cache (SSD, lost on suspend), metadata cache (cloud services; COUNT/MIN/MAX/SHOW without warehouse)."
+  },
+  {
+   "id": "D4-F26",
+   "objective": "4.2",
+   "front": "ACCOUNT_USAGE vs INFORMATION_SCHEMA?",
+   "back": "ACCOUNT_USAGE: 45 min–3 h latency, 365-day retention, includes dropped objects, account-wide. INFORMATION_SCHEMA: real time, short retention (QUERY_HISTORY 7 days, others 14 days), no dropped objects."
+  },
+  {
+   "id": "D4-F27",
+   "objective": "4.2",
+   "front": "WAREHOUSE_LOAD_HISTORY columns?",
+   "back": "AVG_RUNNING, AVG_QUEUED_LOAD (overload → scale out), AVG_QUEUED_PROVISIONING (resume/resize), AVG_BLOCKED (locks). 5-minute intervals."
+  },
+  {
+   "id": "D4-F28",
+   "objective": "4.2",
+   "front": "Alert types and serverless alert?",
+   "back": "Scheduled (SCHEDULE, all data) and on new data (no SCHEDULE, change tracking). Omit WAREHOUSE → serverless (EXECUTE MANAGED ALERT, SERVERLESS_ALERT_HISTORY). Created suspended → ALTER ALERT … RESUME. EXECUTE ALERT granted by ACCOUNTADMIN."
+  },
+  {
+   "id": "D4-F29",
+   "objective": "4.2",
+   "front": "Notification functions?",
+   "back": "SYSTEM$SEND_EMAIL (email notification integration); SYSTEM$SEND_SNOWFLAKE_NOTIFICATION (email, webhooks e.g. Slack/Teams/PagerDuty, cloud queues) via notification integrations."
+  },
+  {
+   "id": "D4-F30",
+   "objective": "4.2",
+   "front": "Event table levels?",
+   "back": "LOG_LEVEL (OFF, TRACE, DEBUG, INFO, WARN, ERROR, FATAL), TRACE_LEVEL (OFF, ALWAYS, ON_EVENT), METRIC_LEVEL (NONE, ALL); set on account/db/schema/object/session. Default event table SNOWFLAKE.TELEMETRY.EVENTS; EVENT_TABLE parameter."
+  },
+  {
+   "id": "D4-F31",
+   "objective": "4.2",
+   "front": "Snowpipe monitoring tools?",
+   "back": "ERROR_INTEGRATION on the pipe (push errors to SNS/Event Grid/Pub/Sub), SYSTEM$PIPE_STATUS, COPY_HISTORY, VALIDATE_PIPE_LOAD, PIPE_USAGE_HISTORY (CREDITS_USED, BYTES_BILLED)."
+  },
+  {
+   "id": "D4-F32",
+   "objective": "4.3",
+   "front": "Snowpipe billing since 2025?",
+   "back": "Fixed credits per GB loaded (text: uncompressed size; binary: observed size), no warehouse, no per-file fee. BC/VPS from 1 Aug 2025, Standard/Enterprise from 8 Dec 2025. PIPE_USAGE_HISTORY."
+  },
+  {
+   "id": "D4-F33",
+   "objective": "4.3",
+   "front": "Snowpipe Streaming high-performance billing?",
+   "back": "Flat rate per uncompressed GB of data ingested (raw bytes received, values only). Classic: serverless compute + active client connections."
+  },
+  {
+   "id": "D4-F34",
+   "objective": "4.3",
+   "front": "Serverless vs warehouse tasks – rule of thumb?",
+   "back": "Serverless: short/frequent tasks, under-utilised warehouses, no 60 s minimum (SERVERLESS_TASK_HISTORY). Warehouse: warehouse runs anyway, must-not-fail loads, long procedures."
+  },
+  {
+   "id": "D4-F35",
+   "objective": "4.3",
+   "front": "Cloud services 10 % rule?",
+   "back": "Billed only above 10 % of daily warehouse credits: billed = cloud services − min(10 % warehouse, cloud services). Serverless credits not in the base. METERING_DAILY_HISTORY."
+  },
+  {
+   "id": "D4-F36",
+   "objective": "4.3",
+   "front": "Cortex Search – three cost components?",
+   "back": "Serving (per GB/month of indexed data while serving, even with no queries), embedding tokens for new/changed rows, warehouse for refreshes (none if no change). SUSPEND SERVING/INDEXING, longer TARGET_LAG, warehouse ≤ MEDIUM."
+  },
+  {
+   "id": "D4-F37",
+   "objective": "4.3",
+   "front": "Cortex Analyst vs Agents billing?",
+   "back": "Analyst standalone API: per message + warehouse for SQL. Agents: AI Credits per 1M tokens (orchestration) + every tool called. Views CORTEX_ANALYST_USAGE_HISTORY, CORTEX_AGENT_USAGE_HISTORY."
+  },
+  {
+   "id": "D4-F38",
+   "objective": "4.3",
+   "front": "Snowflake CoWork cost controls?",
+   "back": "AI Credits by tokens + invoked services. SNOWFLAKE_COWORK_USAGE_HISTORY; resource budgets on the tagged CoWork object (ALTER SNOWFLAKE INTELLIGENCE … SET TAG), shared budgets per department, per-user quotas. Enforcement periodic (~2 h low-latency, up to 8 h); block via custom action revoking a role."
+  },
+  {
+   "id": "D4-F39",
+   "objective": "4.3",
+   "front": "CoCo daily credit limit parameters?",
+   "back": "CORTEX_CODE_CLI_/DESKTOP_/SNOWSIGHT_DAILY_EST_CREDIT_LIMIT_PER_USER; ALTER ACCOUNT (all) or ALTER USER (override); -1 = no limit (default), 0 = blocked, n = blocked when rolling 24 h estimate > n. ACCOUNTADMIN only."
+  },
+  {
+   "id": "D4-F40",
+   "objective": "4.3",
+   "front": "Resource monitor – what can and can't it do?",
+   "back": "Warehouses only (+ their cloud services, which it cannot suspend). NOTIFY (≤ 5), one SUSPEND, one SUSPEND_IMMEDIATE; thresholds may exceed 100 %. One account-level monitor; a warehouse in only one warehouse-level monitor. ACCOUNTADMIN creates."
+  },
+  {
+   "id": "D4-F41",
+   "objective": "4.3",
+   "front": "Budgets – account vs custom?",
+   "back": "Account budget: all account credits. Custom (up to 1,000): objects or tags; both cover warehouses, serverless, AI, SPCS (19 services). Monthly UTC; latency up to 6.5 h (low-latency 1 h, 12× cost); notifications + custom actions (stored procedures). Don't stop spend alone."
+  },
+  {
+   "id": "D4-F42",
+   "objective": "4.3",
+   "front": "Cost attribution: dedicated vs shared warehouses?",
+   "back": "Dedicated: object tag on warehouse + WAREHOUSE_METERING_HISTORY joined with TAG_REFERENCES. Shared: QUERY_TAG (or user tags) + QUERY_ATTRIBUTION_HISTORY (excludes idle time). Custom budgets by tag for enforcement."
+  }
+ ]
+}

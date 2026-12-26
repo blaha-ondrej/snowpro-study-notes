@@ -1,0 +1,968 @@
+{
+ "domain": "D2a",
+ "title": "AI Functions & Data Analysis (2.1–2.2)",
+ "weight": 38,
+ "questions": [
+  {
+   "id": "D2a-Q01",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A data engineer runs AI_COMPLETE('llama3.3-70b', prompt, {'temperature': 0, 'max_tokens': 100}) to draft product descriptions. Many responses stop in the middle of a sentence. What is the most likely cause and fix?",
+   "options": [
+    "max_tokens limits the output length; increase max_tokens",
+    "Guardrails are filtering the end of the response; set guardrails to FALSE",
+    "The model context window was exceeded; switch to AI_SUMMARIZE_AGG",
+    "top_p defaults to 1; set top_p to 0",
+    "The temperature is too low; raise it to 0.8"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. max_tokens limits the number of output tokens (default 4096); a small value truncates the response. E: temperature affects randomness, not length. B: guardrails default to FALSE, and Cortex Guard replaces the whole unsafe response rather than truncating it. C: input exceeding the context window causes an error, not truncation. D: top_p defaults to 0, not 1.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_complete-single-string"
+  },
+  {
+   "id": "D2a-Q02",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A team uses AI_COMPLETE to extract fields from contracts and needs results to be as consistent as possible between runs. Which model_parameters setting is recommended?",
+   "options": [
+    "{'temperature': 1}",
+    "{'temperature': 0}",
+    "{'guardrails': TRUE}",
+    "{'top_p': 1, 'temperature': 1}"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. The structured outputs docs recommend temperature 0 for the most consistent results (0 is also the default). A and D increase randomness. C: guardrails (Cortex Guard) filter unsafe content and have no effect on consistency.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/complete-structured-outputs"
+  },
+  {
+   "id": "D2a-Q03",
+   "objective": "2.1",
+   "type": "multi",
+   "q": "An AI_COMPLETE call with response_format works with claude-sonnet-4-5 but fails with an OpenAI GPT model. Which TWO schema changes are required for OpenAI models? (Select 2)",
+   "options": [
+    "Set temperature to 1 so the model can explore valid JSON",
+    "List every property of each object in its 'required' array",
+    "Add 'format': 'date' to date fields",
+    "Set 'additionalProperties': false in every object node of the schema",
+    "Pass the schema as a VARCHAR string instead of an OBJECT"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct: D and B. OpenAI (GPT) models require additionalProperties: false in every node and all fields in required; other models don't mind. E: the schema is a SQL object, not a string. C: the format keyword is not supported and raises an error. A: temperature 0 is recommended for structured output.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/complete-structured-outputs"
+  },
+  {
+   "id": "D2a-Q04",
+   "objective": "2.1",
+   "type": "single",
+   "q": "Which keys are present in the AI_COMPLETE result when show_details => TRUE and no response_format is specified?",
+   "options": [
+    "response, error, scoring",
+    "labels, confidence",
+    "choices, created, model, usage",
+    "structured_output, created, model, usage",
+    "value, error"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. show_details TRUE without response_format returns JSON with choices (array with messages), created (UNIX timestamp), model and usage (prompt_tokens, completion_tokens, total_tokens). A is the AI_EXTRACT shape. E is the return_error_details => TRUE shape. D is the shape with both show_details and response_format. B does not exist (labels belongs to AI_CLASSIFY).",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_complete-single-string"
+  },
+  {
+   "id": "D2a-Q05",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A support ticket can belong to both the billing and the technical team. Which statement returns all applicable labels?",
+   "options": [
+    "SELECT AI_CLASSIFY(['billing','technical','sales'], ticket, {'multi_label': TRUE}) FROM tickets;",
+    "SELECT AI_CLASSIFY_MULTI(ticket, ['billing','technical','sales']) FROM tickets;",
+    "SELECT SNOWFLAKE.CORTEX.CLASSIFY_TEXT(ticket, ['billing','technical','sales'], {'mode': 'multi'}) FROM tickets;",
+    "SELECT AI_CLASSIFY(ticket, ['billing','technical','sales'], {'output_mode': 'multi'}) FROM tickets;"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. AI_CLASSIFY(input, categories, config) with the config key output_mode = 'multi' (default 'single'). A: reversed argument order and a non-existent multi_label key. C: legacy CLASSIFY_TEXT does not support multi-label. B: there is no AI_CLASSIFY_MULTI function.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_classify"
+  },
+  {
+   "id": "D2a-Q06",
+   "objective": "2.1",
+   "type": "single",
+   "q": "After migrating a pipeline from SNOWFLAKE.CORTEX.CLASSIFY_TEXT to AI_CLASSIFY, a downstream view that reads result:label returns NULL. What change fixes it?",
+   "options": [
+    "Read result:labels[0] instead",
+    "Add {'output_mode': 'single'} to restore the label key",
+    "Cast the result to VARCHAR",
+    "Read result:category instead"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. AI_CLASSIFY returns an object with a labels array (even in single mode), hence :labels[0]. D: there is no category key. C: casting to VARCHAR returns the whole JSON. B: single mode still returns a labels array.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-migrate-legacy-functions"
+  },
+  {
+   "id": "D2a-Q07",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A legacy dashboard used SNOWFLAKE.CORTEX.SENTIMENT(review) > 0.5 as a positive filter. After switching to AI_SENTIMENT, the filter breaks. Why?",
+   "options": [
+    "AI_SENTIMENT returns an INTEGER from 1 to 5",
+    "AI_SENTIMENT returns an OBJECT with a categories array whose sentiment values are labels such as positive, negative, neutral, mixed, unknown",
+    "AI_SENTIMENT only works on aggregated text with GROUP BY",
+    "AI_SENTIMENT returns a FLOAT between 0 and 1 instead of -1 and 1"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. Legacy SENTIMENT returned a FLOAT -1..1; AI_SENTIMENT returns an object {categories:[{name, sentiment}]} with text values. A numeric threshold therefore does not work; for a numeric score the docs suggest AI_COMPLETE with TYPE OBJECT(score FLOAT). D, A: it does not return a number. C: AI_SENTIMENT is a row-level function.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-migrate-legacy-functions"
+  },
+  {
+   "id": "D2a-Q08",
+   "objective": "2.1",
+   "type": "multi",
+   "q": "Which TWO statements about AI_SENTIMENT with aspect categories are correct? (Select 2)",
+   "options": [
+    "Up to 10 categories can be passed",
+    "A category not mentioned in the text gets the sentiment value unknown",
+    "It supports Czech and all other languages of AI_TRANSLATE",
+    "The overall record is returned only if no categories are passed",
+    "Each category can be up to 255 characters"
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Correct: A and B. Max 10 categories, each max 30 characters; an aspect that is not mentioned gets unknown. D: overall is always in the output. C: supported languages are EN, FR, DE, HI, IT, ES, PT, not Czech. E: the limit is 30 characters.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_sentiment"
+  },
+  {
+   "id": "D2a-Q09",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A retailer wants one general-purpose summary of all customer reviews per product. Some products have millions of reviews, far exceeding any model context window. Which approach is correct?",
+   "options": [
+    "SELECT product_id, AI_COMPLETE('claude-sonnet-4-5', LISTAGG(review, ' ')) FROM reviews GROUP BY product_id;",
+    "SELECT product_id, AI_SUMMARIZE(LISTAGG(review, ' ')) FROM reviews GROUP BY product_id;",
+    "SELECT product_id, AI_SUMMARIZE_AGG(review) FROM reviews GROUP BY product_id;",
+    "SELECT product_id, SNOWFLAKE.CORTEX.SUMMARIZE(review) FROM reviews;"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. AI_SUMMARIZE_AGG is an aggregate function that handles data larger than the model's context window. A and B: LISTAGG concatenates everything into one input and exceeds the context (the docs explicitly advise against LISTAGG and recommend an aggregate function). D: summarizes each review separately, so no per-product summary is produced.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_summarize_agg"
+  },
+  {
+   "id": "D2a-Q10",
+   "objective": "2.1",
+   "type": "single",
+   "q": "Store managers want, for each store, a list of the three most frequent complaints written for an operations audience. Which statement fits best?",
+   "options": [
+    "SELECT store_id, AI_FILTER(review, 'complaint') FROM reviews GROUP BY 1;",
+    "SELECT store_id, AI_SUMMARIZE_AGG(review, 'List the three most frequent complaints') FROM reviews GROUP BY 1;",
+    "SELECT store_id, AI_AGG('List the three most frequent complaints', review) FROM reviews GROUP BY 1;",
+    "SELECT store_id, AI_AGG(review, 'List the three most frequent complaints for the operations team') FROM reviews GROUP BY 1;"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. AI_AGG(expr, instruction) aggregates text according to an instruction and works beyond the context window. B: AI_SUMMARIZE_AGG takes only one argument and produces a general summary. C: reversed argument order. A: AI_FILTER returns a BOOLEAN per row and does not aggregate.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_agg"
+  },
+  {
+   "id": "D2a-Q11",
+   "objective": "2.1",
+   "type": "single",
+   "q": "Reviews arrive in many unknown languages and must be translated to English. Which call is correct?",
+   "options": [
+    "AI_TRANSLATE(review, '', 'en')",
+    "AI_TRANSLATE(review, NULL, 'en')",
+    "AI_TRANSLATE('en', review)",
+    "AI_TRANSLATE(review, 'auto', 'en')"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. The order is (text, source_language, target_language) and the empty string '' means auto-detecting the source language. D: 'auto' is not a valid code. C: wrong order and a missing argument. B: NULL is not a documented way to auto-detect (returns NULL/error).",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_translate"
+  },
+  {
+   "id": "D2a-Q12",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A table column is defined as emb VECTOR(FLOAT, 768). Which INSERT will succeed?",
+   "options": [
+    "INSERT INTO t SELECT AI_EMBED(txt, 'snowflake-arctic-embed-m-v1.5') FROM src;",
+    "INSERT INTO t SELECT AI_EMBED('snowflake-arctic-embed-m-v1.5', txt) FROM src;",
+    "INSERT INTO t SELECT AI_EMBED('voyage-multilingual-2', txt) FROM src;",
+    "INSERT INTO t SELECT AI_EMBED('snowflake-arctic-embed-l-v2.0', txt) FROM src;"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. The model is the first argument and snowflake-arctic-embed-m-v1.5 returns 768 dimensions. D and C: arctic-embed-l-v2.0 and voyage-multilingual-2 both return 1024 dimensions, which does not match the column. A: reversed argument order.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/vector-embeddings"
+  },
+  {
+   "id": "D2a-Q13",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A marketplace wants to find visually similar product photos stored on an internal stage. Which model can AI_EMBED use for image input?",
+   "options": [
+    "nv-embed-qa-4",
+    "e5-base-v2",
+    "voyage-multimodal-3",
+    "snowflake-arctic-embed-l-v2.0"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. voyage-multimodal-3 is the only AI_EMBED model for images (JPEG, WEBP, PNG, BMP, max 10 MB). The others are text-only embedding models.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_embed"
+  },
+  {
+   "id": "D2a-Q14",
+   "objective": "2.1",
+   "type": "multi",
+   "q": "Which TWO statements about the VECTOR data type are correct? (Select 2)",
+   "options": [
+    "VECTOR(VARCHAR, 256) is valid for token storage",
+    "The maximum dimension is 4096",
+    "A VECTOR column can be used as a clustering key",
+    "VECTOR values can be stored inside a VARIANT column",
+    "Supported element types are INT and FLOAT (32-bit)"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct: B and E. VECTOR(<INT|FLOAT>, <dim>) with dim max 4096. C: VECTOR cannot be used as a clustering key. D: vectors are not allowed in VARIANT. A: VARCHAR/STRING is not an allowed element type.",
+   "source": "https://docs.snowflake.com/en/sql-reference/data-types-vector"
+  },
+  {
+   "id": "D2a-Q15",
+   "objective": "2.1",
+   "type": "single",
+   "q": "You need the 5 chunks nearest to a query embedding using Euclidean distance. Which query is correct?",
+   "options": [
+    "... ORDER BY VECTOR_L2_DISTANCE(emb, :q) DESC LIMIT 5",
+    "... ORDER BY VECTOR_L1_DISTANCE(emb, :q) DESC LIMIT 5",
+    "... ORDER BY VECTOR_COSINE_DISTANCE(emb, :q) ASC LIMIT 5",
+    "... ORDER BY VECTOR_L2_DISTANCE(emb, :q) ASC LIMIT 5"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. L2 is a distance, a smaller value = more similar, so ASC. A: DESC returns the most distant rows. C: VECTOR_COSINE_DISTANCE does not exist (it is VECTOR_COSINE_SIMILARITY). B: L1 is the Manhattan distance, and DESC is the wrong direction anyway.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions-vector"
+  },
+  {
+   "id": "D2a-Q16",
+   "objective": "2.1",
+   "type": "single",
+   "q": "To save storage, a team shortens 768-dimensional Matryoshka embeddings to 256 dimensions and then compares them with VECTOR_INNER_PRODUCT. Which expression should they store?",
+   "options": [
+    "VECTOR_NORMALIZE(VECTOR_TRUNCATE(emb, 256))",
+    "VECTOR_TRUNCATE(emb, 256)",
+    "VECTOR_TRUNCATE(VECTOR_NORMALIZE(emb), 768)",
+    "VECTOR_AVG(emb, 256)"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. VECTOR_TRUNCATE does not normalize the result, so for inner product (which equals cosine for unit vectors) you must re-normalize after truncating. B: a non-normalized vector distorts the inner product. C: truncating to 768 shortens nothing. D: VECTOR_AVG is an aggregate function with no dimension parameter.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/vector_truncate"
+  },
+  {
+   "id": "D2a-Q17",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A chat app sends only the latest user message to SNOWFLAKE.CORTEX.COMPLETE on every turn, and the model forgets earlier answers. What is the correct design?",
+   "options": [
+    "Enable session caching with ALTER SESSION SET CORTEX_CHAT_MEMORY = TRUE",
+    "Pass the full conversation as an array of {role, content} objects (system first, then alternating user/assistant) in every call, together with an options object",
+    "Increase max_tokens so the model remembers more context",
+    "Use AI_AGG over the chat history table"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. COMPLETE is stateless; the full history must be sent as an array of messages; the message array is used together with the options argument, and the system role must be first and only one. A: no such parameter exists. C: max_tokens limits output, not memory. D: AI_AGG aggregates text, it is not a chat.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/complete-snowflake-cortex"
+  },
+  {
+   "id": "D2a-Q18",
+   "objective": "2.1",
+   "type": "single",
+   "q": "Which statement about AI_SIMILARITY is correct?",
+   "options": [
+    "It can compare a text description directly with an image FILE",
+    "It returns a VECTOR containing the difference of two embeddings",
+    "It returns a FLOAT between -1 and 1 computed as cosine similarity of the two inputs' embeddings, and its usage is billed as AI_EMBED",
+    "It requires both inputs to be precomputed VECTOR columns"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. AI_SIMILARITY internally embeds both inputs (default snowflake-arctic-embed-l-v2.0 for text, voyage-multimodal-3 for images) and returns cosine similarity -1..1; in the usage view it appears as AI_EMBED. B: it does not return a vector. A: text vs image is not supported. D: it takes text or FILE, not VECTOR.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_similarity"
+  },
+  {
+   "id": "D2a-Q19",
+   "objective": "2.1",
+   "type": "single",
+   "q": "HR wants to match each resume to suitable job postings using natural-language criteria directly in SQL. Which query is correct?",
+   "options": [
+    "SELECT * FROM resumes r JOIN jobs j ON AI_CLASSIFY(r.text, j.text);",
+    "SELECT * FROM resumes r JOIN jobs j ON AI_SIMILARITY(r.text, j.text) = TRUE;",
+    "SELECT * FROM resumes r JOIN jobs j USING (AI_FILTER(r.text, j.text));",
+    "SELECT * FROM resumes r JOIN jobs j ON AI_FILTER(PROMPT('The resume {0} fits the job description {1}', r.text, j.text));"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. AI_FILTER returns a BOOLEAN and with PROMPT() can be used in JOIN ... ON. B: AI_SIMILARITY returns a FLOAT, comparing it with TRUE makes no sense. A: AI_CLASSIFY returns an object with labels, not a BOOLEAN, and the second argument should be an array of categories. C: USING takes column names, not an expression.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_filter"
+  },
+  {
+   "id": "D2a-Q20",
+   "objective": "2.2",
+   "type": "single",
+   "q": "A call center needs transcripts that show who said what and when, for 45-minute MP3 recordings. Which call is correct?",
+   "options": [
+    "AI_TRANSCRIBE(TO_FILE('@calls', f), {'timestamp_granularity': 'speaker'})",
+    "AI_TRANSCRIBE(TO_FILE('@calls', f), {'diarization': TRUE})",
+    "AI_TRANSCRIBE('@calls/' || f, 'speaker')",
+    "AI_COMPLETE('whisper-large', TO_FILE('@calls', f))"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. options.timestamp_granularity = 'speaker' returns segments with start, end, text and speaker_label. 45 minutes is under the 90-minute limit for word/speaker mode. B: there is no diarization key. C: the input must be a FILE from TO_FILE and options is an OBJECT. D: there is no whisper-large model in AI_COMPLETE.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_transcribe"
+  },
+  {
+   "id": "D2a-Q21",
+   "objective": "2.2",
+   "type": "multi",
+   "q": "Which TWO limits apply to AI_TRANSCRIBE? (Select 2)",
+   "options": [
+    "Maximum duration is 4 hours for any mode",
+    "Audio must be in English",
+    "Maximum duration is 120 minutes without timestamp granularity and 90 minutes with word or speaker granularity",
+    "Maximum file size is 700 MB",
+    "Only WAV files are supported"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct: D and C, per the docs. E: it supports AAC, FLAC, M4A, MP3, MP4, OGG, WAV, WEBM and video formats with an audio track. A: the limit is 90/120 minutes. B: the language is auto-detected and several supported languages can be mixed.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_transcribe"
+  },
+  {
+   "id": "D2a-Q22",
+   "objective": "2.1",
+   "type": "single",
+   "q": "AI_REDACT fails on 15,000-word patient notes. What is the recommended approach?",
+   "options": [
+    "Wrap AI_REDACT in TRY_COMPLETE",
+    "Split the notes with SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER, redact each chunk, and recombine with LISTAGG ordered by chunk index",
+    "Use AI_REDACT in detect mode, which has no token limit",
+    "Increase max_tokens in the categories argument"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. AI_REDACT has a limit of 4096 tokens for input + output (output 1024); the docs recommend chunking and re-joining. D: AI_REDACT has no max_tokens. C: detect mode has the same limits. A: TRY_COMPLETE is a legacy LLM function and does not wrap other functions.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_redact"
+  },
+  {
+   "id": "D2a-Q23",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A compliance team wants to keep employee first names that appear on an allowlist but redact all other PII. Which AI_REDACT feature supports this?",
+   "options": [
+    "return_error_details => TRUE",
+    "mode => 'mask_partial'",
+    "mode => 'detect', which returns spans with category, start, end and text so the application can selectively replace them",
+    "categories => ['NAME_EXCEPT_ALLOWLIST']"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. Detect mode returns an OBJECT with spans and does not change the text; the application (e.g. a Python UDF) then replaces only the spans outside the allowlist. D: a non-existent category raises an error. B: the only valid modes are redact and detect. A: return_error_details handles errors, not selectivity.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_redact"
+  },
+  {
+   "id": "D2a-Q24",
+   "objective": "2.1",
+   "type": "single",
+   "q": "Before running AI_COMPLETE with claude-sonnet-4-5 over a large table, you want to estimate input tokens. Which call is correct?",
+   "options": [
+    "SELECT SNOWFLAKE.CORTEX.COUNT_TOKENS('ai_complete', body) FROM docs;",
+    "SELECT AI_COUNT_TOKENS('claude-sonnet-4-5', body) FROM docs;",
+    "SELECT AI_COMPLETE('claude-sonnet-4-5', body, show_details => TRUE):usage FROM docs;",
+    "SELECT AI_COUNT_TOKENS('ai_complete', 'claude-sonnet-4-5', body) FROM docs;"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. The first argument is the AI function name in lowercase, then the model (for functions with a model choice), then the text. It returns an estimate of input tokens only and bills no tokens. B: the function name is missing. A: legacy COUNT_TOKENS took (model, prompt), not a function name. C: works, but actually runs the model and you pay for the full call; it is not an up-front estimate.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_count_tokens"
+  },
+  {
+   "id": "D2a-Q25",
+   "objective": "2.2",
+   "type": "single",
+   "q": "An engineer calls SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(txt, 'none', 512, 50) intending to follow the 512-token chunk guidance for Cortex Search. What actually happens?",
+   "options": [
+    "Chunks are up to 512 characters with 50-character overlap, so they are much smaller than 512 tokens",
+    "The call fails because overlap must be a percentage",
+    "Chunks are up to 512 tokens with 50-token overlap",
+    "The call fails because format must be 'text'"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. chunk_size and overlap are both in characters. 512 characters is roughly 128 tokens; for ~512 tokens you need roughly 1500-2000 characters. B: overlap is a number of characters smaller than chunk_size. D: the valid formats are 'none' and 'markdown'.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/split_text_recursive_character-snowflake-cortex"
+  },
+  {
+   "id": "D2a-Q26",
+   "objective": "2.2",
+   "type": "single",
+   "q": "Parsed documents in Markdown (from AI_PARSE_DOCUMENT LAYOUT mode) must be split into chunks that respect headings and tables, with overlap. Which call is correct?",
+   "options": [
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(content, 1800, 'markdown', 300)",
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(content, 'markdown', 1800, 300)",
+    "AI_SPLIT_TEXT(content, 'markdown', 1800, 300)",
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(content, 'md', 1800, 300)"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. The order is (text, format, chunk_size, overlap, separators); the 'markdown' format additionally splits on headings, code blocks and tables. A: wrong order. C: there is no AI_SPLIT_TEXT function; the splitters exist only under SNOWFLAKE.CORTEX. D: 'md' is not a valid value.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/split_text_recursive_character-snowflake-cortex"
+  },
+  {
+   "id": "D2a-Q27",
+   "objective": "2.2",
+   "type": "single",
+   "q": "A company fine-tunes a model with SNOWFLAKE.CORTEX.FINETUNE to improve accuracy on a narrow classification task while lowering latency compared to a large model. Which statement is correct?",
+   "options": [
+    "Fine-tuned models can be served in any region through cross-region inference",
+    "Training data must contain columns named input and label, and the model is called with AI_CLASSIFY",
+    "Training data must contain columns named prompt and completion, and the resulting model is called with AI_COMPLETE using its fully qualified name",
+    "Fine-tuning requires a Snowpark Container Services compute pool"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. FINETUNE('CREATE', name, base_model, training_query, validation_query) requires prompt and completion columns; inference via AI_COMPLETE. B: wrong columns and function. A: fine-tuned models do not support cross-region inference (database replication is the way). D: fine-tuning is managed in Cortex and does not need SPCS.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-finetuning"
+  },
+  {
+   "id": "D2a-Q28",
+   "objective": "2.2",
+   "type": "single",
+   "q": "A production customer-facing app calls the Cortex Complete REST API and needs guaranteed throughput and consistent latency regardless of other platform load. What should be used?",
+   "options": [
+    "Multi-cluster warehouse with ECONOMY scaling policy",
+    "Cortex Guard",
+    "A larger virtual warehouse",
+    "Provisioned Throughput for the model"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. Provisioned Throughput reserves model capacity for a chosen term and gives predictable throughput and latency; the PT ID is used in the REST Complete call. C and A: warehouse size does not affect LLM inference speed. B: Cortex Guard filters unsafe content.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/provisioned-throughput"
+  },
+  {
+   "id": "D2a-Q29",
+   "objective": "2.1",
+   "type": "multi",
+   "q": "AI_EXTRACT and AI_PARSE_DOCUMENT calls fail when reading files. Which TWO stage configurations are NOT supported for AI functions reading FILE objects? (Select 2)",
+   "options": [
+    "An external S3 stage using server-side encryption",
+    "A named internal stage referenced via TO_FILE('@docs', relative_path)",
+    "An internal named stage with ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') and a directory table",
+    "The user stage @~",
+    "An internal stage created with ENCRYPTION = (TYPE = 'SNOWFLAKE_FULL')"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct: D and E. AI functions do not work with user and table stages, an internal stage with SNOWFLAKE_FULL, an external stage with client-side encryption (AWS_CSE, AZURE_CSE), or a stage with a quoted name. C, A, B are supported configurations.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_classify"
+  },
+  {
+   "id": "D2a-Q30",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A pipeline is migrated from SNOWFLAKE.CORTEX.TRY_COMPLETE to AI_COMPLETE. The team wants failed rows to keep the query running and also wants the error message per row. What should they do?",
+   "options": [
+    "Pass return_error_details => TRUE and read the value and error fields",
+    "Nothing; AI_COMPLETE raises an error that stops the query by default, so use TRY_AI_COMPLETE",
+    "Wrap AI_COMPLETE in TRY_CAST",
+    "Set guardrails => TRUE"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. AI_COMPLETE already returns NULL for a failing row by default (the query completes); with return_error_details => TRUE it returns an OBJECT {value, error}. C: TRY_CAST does not apply to AI functions. D: guardrails have nothing to do with errors. B: AI_COMPLETE does not fail by default and TRY_AI_COMPLETE does not exist.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-migrate-legacy-functions"
+  },
+  {
+   "id": "D2a-Q31",
+   "objective": "2.2",
+   "type": "single",
+   "q": "According to Snowflake guidance, what is the recommended maximum chunk size for text in a Cortex Search column?",
+   "options": [
+    "32,000 tokens, the largest embedding context",
+    "512 tokens (about 385 English words)",
+    "8,192 tokens",
+    "128 tokens"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. The docs recommend chunks of max 512 tokens; smaller chunks usually improve retrieval and LLM answers. Text beyond the embedding model's context is truncated for the vector (the keyword part works with the whole text). C and A are the context sizes of the -8k and voyage-multilingual-2 models, not recommendations.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-overview"
+  },
+  {
+   "id": "D2a-Q32",
+   "objective": "2.2",
+   "type": "single",
+   "q": "A Cortex Search service will index Czech and English documents. No EMBEDDING_MODEL was specified, and Czech queries return poor results. What is the best fix?",
+   "options": [
+    "Disable the reranker with scoring_config",
+    "ALTER CORTEX SEARCH SERVICE svc SET EMBEDDING_MODEL = 'snowflake-arctic-embed-l-v2.0';",
+    "Recreate the service with EMBEDDING_MODEL = 'snowflake-arctic-embed-l-v2.0'",
+    "Translate the user query to Czech with AI_TRANSLATE"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. The default is snowflake-arctic-embed-m-v1.5 (768 dim, English only); a multilingual option is e.g. snowflake-arctic-embed-l-v2.0. EMBEDDING_MODEL cannot be changed after creation, hence a new service (so B does not work). D: the problem is the English embedding model, not the query. A: disabling the reranker lowers quality.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-cortex-search"
+  },
+  {
+   "id": "D2a-Q33",
+   "objective": "2.2",
+   "type": "multi",
+   "q": "Which TWO statements about Cortex Search are correct? (Select 2)",
+   "options": [
+    "The maximum value of limit is 10",
+    "Change tracking is optional for incremental refresh",
+    "The filter can reference any column of the base table even if it is not in the source query",
+    "Columns used in a query filter must be listed in ATTRIBUTES and included in the source query",
+    "Retrieval combines vector search, keyword search and semantic reranking"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct: E and D. C: filtering is only possible via ATTRIBUTES, which must be in the source query. A: limit defaults to 10, maximum 1000. B: incremental refresh (the default) requires change tracking on all underlying objects.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D2a-Q34",
+   "objective": "2.2",
+   "type": "single",
+   "q": "Cortex Analyst generates SQL with WHERE product_name = 'iphone 15' but the table stores 'Apple iPhone 15 Pro 128GB'. There are 40,000 distinct product names. What is the recommended fix?",
+   "options": [
+    "Fine-tune the Analyst model on product names",
+    "Add a custom instruction telling the model to use ILIKE",
+    "Add all 40,000 values as sample_values on the dimension",
+    "Attach a Cortex Search service to the product_name dimension with cortex_search_service in the semantic model"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. For dimensions with high cardinality (>10 values) or frequently changing values the docs recommend Cortex Search, which finds the exact literal even with different wording. C: sample_values are for low cardinality (1-10). B: works around the problem but is not the recommended solution and hurts accuracy. A: Analyst is not fine-tuned.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/cortex-analyst-search-integration"
+  },
+  {
+   "id": "D2a-Q35",
+   "objective": "2.2",
+   "type": "multi",
+   "q": "Which TWO statements about the Cortex Analyst Verified Query Repository are correct? (Select 2)",
+   "options": [
+    "The verified SQL must reference physical table names such as DB.SCHEMA.TABLE",
+    "verified_at must be an ISO-8601 string and is mandatory",
+    "Verified queries are only used for evaluation, never when answering users",
+    "The verified SQL must reference logical table names from the semantic model, prefixed with a double underscore (for example __sales)",
+    "Setting use_as_onboarding_question: true surfaces the question to users as a suggested starting question"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct: E and D. A: logical names are used, not physical ones. B: verified_at is optional and is a UNIX epoch in seconds. C: when a question is similar to a verified one, Analyst uses the verified SQL when answering.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/verified-query-repository"
+  },
+  {
+   "id": "D2a-Q39",
+   "objective": "2.2",
+   "type": "multi",
+   "q": "Table kb has emb VECTOR(FLOAT, 1024) filled with AI_EMBED('snowflake-arctic-embed-l-v2.0', chunk). The query SELECT chunk FROM kb ORDER BY VECTOR_COSINE_SIMILARITY(emb, AI_EMBED('snowflake-arctic-embed-m-v1.5', :question)) DESC LIMIT 5 fails. Which TWO statements are correct? (Choose two.)",
+   "options": [
+    "Casting both vectors to ARRAY before calling VECTOR_COSINE_SIMILARITY fixes the error",
+    "Vector similarity functions require two VECTOR arguments of equal element type and dimension; here 1024 vs 768",
+    "Switching to VECTOR_L2_DISTANCE fixes it because distance functions accept different dimensions",
+    "The query must embed the question with the same model used for the stored column (snowflake-arctic-embed-l-v2.0)",
+    "Wrapping the query embedding in VECTOR_TRUNCATE(..., 1024) pads it to 1024 dimensions"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct: B and D. The docs state that similarity functions operate on two VECTOR arguments of equal element type and dimension; snowflake-arctic-embed-m-v1.5 returns 768 dimensions while the column holds 1024. Besides fixing the dimension, query and corpus must be embedded with the same model to be comparable. A: similarity functions take VECTOR arguments, not ARRAY. C: VECTOR_L2_DISTANCE has the same equal-type/dimension requirement. E: VECTOR_TRUNCATE only shortens a vector; n greater than the vector's dimension raises an error, it never pads.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions-vector"
+  },
+  {
+   "id": "D2a-Q40",
+   "objective": "2.1",
+   "type": "single",
+   "q": "A pipeline runs SELECT id, AI_SENTIMENT(review_text) FROM reviews over 50,000 rows. The query succeeds, but a few hundred rows have NULL in the result. These rows are very long reviews (3,000+ words). What is the best explanation and next step?",
+   "options": [
+    "AI_SENTIMENT silently truncates long input and returns 'unknown'; NULL means the review is empty",
+    "NULL means cross-region inference is disabled; enable CORTEX_ENABLED_CROSS_REGION",
+    "Set AI_SQL_ERROR_HANDLING_USE_FAIL_ON_ERROR = FALSE to see the error message for each failing row",
+    "The input exceeds AI_SENTIMENT's 2,048-token context, which is a row-level error returned as NULL by default; re-run with return_error_details => TRUE to see {value, error}, and shorten or summarize the long reviews first"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. AI_SENTIMENT has a 2,048-token context (~1,600 words) and longer input is an error. In multi-row queries AI functions return NULL only for the failing rows and the query completes; return_error_details => TRUE returns an OBJECT {value, error} with the reason. A: the function does not truncate silently, and 'unknown' is the value for an aspect not mentioned in the text, not an error marker. B: a missing model in the region would fail every row, not only the long ones. C: that session parameter controls whether failing functions (e.g. AI_REDACT) fail the statement or return NULL; it does not expose error messages.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_sentiment"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D2a-F01",
+   "objective": "2.1",
+   "front": "AI_COMPLETE single string syntax",
+   "back": "AI_COMPLETE(model, prompt [, model_parameters] [, response_format] [, show_details] [, return_error_details]); positional and named arguments (model => ..., prompt => ...)."
+  },
+  {
+   "id": "D2a-F02",
+   "objective": "2.1",
+   "front": "AI_COMPLETE model_parameters and their defaults",
+   "back": "temperature 0-1 (default 0), top_p 0-1 (default 0), max_tokens (default 4096), guardrails TRUE/FALSE (default FALSE)."
+  },
+  {
+   "id": "D2a-F03",
+   "objective": "2.1",
+   "front": "AI_COMPLETE's response ends mid-sentence. What do you change?",
+   "back": "Increase max_tokens in model_parameters (default 4096; legacy COMPLETE max 8192)."
+  },
+  {
+   "id": "D2a-F04",
+   "objective": "2.1",
+   "front": "What is Cortex Guard and how do you turn it on?",
+   "back": "A filter for unsafe output built on Llama Guard 3 (violence, hate, sexual content, self-harm). Enabled with model_parameters {'guardrails': TRUE}. The guard's input tokens are billed additionally. Does not address hallucinations."
+  },
+  {
+   "id": "D2a-F05",
+   "objective": "2.1",
+   "front": "What does AI_COMPLETE return with show_details => TRUE?",
+   "back": "JSON: choices (array, messages), created (UNIX seconds), model, usage (prompt_tokens, completion_tokens, total_tokens, optionally prompt_cache_tokens/guardrail_tokens). With response_format, a structured_output field instead of choices."
+  },
+  {
+   "id": "D2a-F06",
+   "objective": "2.1",
+   "front": "response_format shape for structured output",
+   "back": "{'type': 'json', 'schema': {'type': 'object', 'properties': {...}, 'required': [...]}} as a SQL object (not a string). Alternative for single string: TYPE OBJECT(score FLOAT, reason STRING)."
+  },
+  {
+   "id": "D2a-F07",
+   "objective": "2.1",
+   "front": "Structured output and OpenAI models: what is mandatory?",
+   "back": "additionalProperties: false in every schema node and required listing ALL properties. Other models don't require it, but don't mind it either."
+  },
+  {
+   "id": "D2a-F08",
+   "objective": "2.1",
+   "front": "Which JSON schema keywords does structured output NOT support?",
+   "back": "multipleOf, minimum, maximum, exclusiveMin/Max, minLength, maxLength, format, uniqueItems, contains, minItems, maxItems, patternProperties, min/maxProperties, propertyNames. They raise an error. $ref only internally under $defs."
+  },
+  {
+   "id": "D2a-F09",
+   "objective": "2.1",
+   "front": "Can you use a JSON schema with a PROMPT object (images) on a hosted model?",
+   "back": "No. For structured output use AI_COMPLETE single string with response_format."
+  },
+  {
+   "id": "D2a-F10",
+   "objective": "2.1",
+   "front": "Legacy COMPLETE: what changes when you pass options (even {})?",
+   "back": "The second argument must be an array of messages [{'role','content'}] and the output is a JSON string (choices, created, model, usage) instead of plain text."
+  },
+  {
+   "id": "D2a-F11",
+   "objective": "2.1",
+   "front": "Role rules in the COMPLETE message array",
+   "back": "system: optional, max 1, must be first. user: after system or assistant. assistant: after user. COMPLETE is stateless; send the full history, tokens grow with every turn."
+  },
+  {
+   "id": "D2a-F12",
+   "objective": "2.1",
+   "front": "TRY_COMPLETE vs AI_COMPLETE on error",
+   "back": "TRY_COMPLETE (legacy) returns NULL instead of an error. AI_COMPLETE returns NULL per row by default; return_error_details => TRUE returns {value, error}."
+  },
+  {
+   "id": "D2a-F13",
+   "objective": "2.1",
+   "front": "Which AI functions fail the whole query on error by default?",
+   "back": "AI_REDACT (NULL/value-error only with the session parameter AI_SQL_ERROR_HANDLING_USE_FAIL_ON_ERROR = FALSE). AI_EXTRACT without cross-region fails the statement on a bad file. Other AI_* functions return NULL per row."
+  },
+  {
+   "id": "D2a-F14",
+   "objective": "2.1",
+   "front": "PROMPT function: syntax and return",
+   "back": "PROMPT('text {0} and {1}', expr0, expr1) returns OBJECT {template, args}. A placeholder without an expression = error; extra expressions OK. It does not format anything itself. Preview."
+  },
+  {
+   "id": "D2a-F15",
+   "objective": "2.1",
+   "front": "TO_FILE: three forms",
+   "back": "TO_FILE('@stage', 'relative/path'), TO_FILE('<stage or scoped URL>'), TO_FILE(<metadata OBJECT>). Returns FILE. Not allowed in GROUP BY/ORDER BY/CLUSTER BY or in INSERT ... VALUES."
+  },
+  {
+   "id": "D2a-F16",
+   "objective": "2.1",
+   "front": "Which stages don't work with AI functions over FILE?",
+   "back": "User stage (@~), table stage (@%t), internal stage with SNOWFLAKE_FULL encryption, external stage with AWS_CSE/AZURE_CSE, stage with a quoted name."
+  },
+  {
+   "id": "D2a-F17",
+   "objective": "2.1",
+   "front": "AI_CLASSIFY syntax",
+   "back": "AI_CLASSIFY(input, list_of_categories [, config_object] [, return_error_details]); categories = strings or {'label','description'}; config: task_description, output_mode, examples."
+  },
+  {
+   "id": "D2a-F18",
+   "objective": "2.1",
+   "front": "AI_CLASSIFY: limits on descriptions and categories",
+   "back": "Min 2 unique categories; description max 25 words; task_description max 50 words; >20 categories may reduce accuracy; for documents max 100 categories, single only, no examples."
+  },
+  {
+   "id": "D2a-F19",
+   "objective": "2.1",
+   "front": "AI_CLASSIFY return and migration from CLASSIFY_TEXT",
+   "back": "{'labels': ['x']} always an array (even single). Legacy returned {'label': 'x'}, hence :label → :labels[0]."
+  },
+  {
+   "id": "D2a-F20",
+   "objective": "2.1",
+   "front": "AI_CLASSIFY examples – shape",
+   "back": "config 'examples': [{'input': '...', 'labels': ['a','b'], 'explanation': '...'}]. They increase accuracy and cost (input tokens)."
+  },
+  {
+   "id": "D2a-F21",
+   "objective": "2.1",
+   "front": "AI_EXTRACT syntax and named-only arguments",
+   "back": "AI_EXTRACT(text|file, responseFormat); named: text => / file =>, responseFormat =>, scores => TRUE, citation => TRUE (scores and citation only in named syntax). text and file cannot be combined."
+  },
+  {
+   "id": "D2a-F22",
+   "objective": "2.1",
+   "front": "AI_EXTRACT limits",
+   "back": "100 entity or 10 table questions; 512 output tokens per entity, 4096 per table; file < 100 MB; 125 pages without cross-region, 1000 with it; 970 tokens per page."
+  },
+  {
+   "id": "D2a-F23",
+   "objective": "2.1",
+   "front": "AI_EXTRACT return",
+   "back": "{'error': null, 'response': {...}, 'scoring': {'scores': {field: {'score': 0-1}}}?, 'citations': ...?}. Replaces EXTRACT_ANSWER (which returned a string)."
+  },
+  {
+   "id": "D2a-F24",
+   "objective": "2.1",
+   "front": "AI_PARSE_DOCUMENT modes",
+   "back": "mode 'OCR' (default, text), 'LAYOUT' (Markdown with tables), 'AGENTIC' (also charts/diagrams). page_split, page_filter (0-based, end exclusive), extract_images (LAYOUT only). Input is a FILE from TO_FILE."
+  },
+  {
+   "id": "D2a-F25",
+   "objective": "2.1",
+   "front": "AI_SENTIMENT syntax and values",
+   "back": "AI_SENTIMENT(text [, categories] [, return_error_details]) → {categories: [{name, sentiment}]}. Values positive, negative, neutral, mixed, unknown. overall always present. Max 10 categories of 30 characters each, context 2048 tokens."
+  },
+  {
+   "id": "D2a-F26",
+   "objective": "2.1",
+   "front": "AI_SENTIMENT languages",
+   "back": "EN, FR, DE, HI, IT, ES, PT. Not Czech → run AI_TRANSLATE first."
+  },
+  {
+   "id": "D2a-F27",
+   "objective": "2.1",
+   "front": "Legacy SENTIMENT vs AI_SENTIMENT",
+   "back": "SENTIMENT returned a FLOAT -1 to 1; AI_SENTIMENT returns an object with text labels. For a number: AI_COMPLETE with response_format TYPE OBJECT(score FLOAT)."
+  },
+  {
+   "id": "D2a-F28",
+   "objective": "2.1",
+   "front": "AI_SUMMARIZE_AGG vs AI_AGG vs AI_SUMMARIZE",
+   "back": "AI_SUMMARIZE_AGG(expr): aggregate general summary. AI_AGG(expr, instruction): aggregate per instruction. Both handle data beyond the context window. AI_SUMMARIZE(text|FILE): row-level (successor of SUMMARIZE)."
+  },
+  {
+   "id": "D2a-F29",
+   "objective": "2.1",
+   "front": "AI_TRANSLATE syntax and auto-detection",
+   "back": "AI_TRANSLATE(text, source_language, target_language); source '' = auto-detect. Input up to 100,000 tokens. Codes e.g. 'cs', 'en', 'de'."
+  },
+  {
+   "id": "D2a-F30",
+   "objective": "2.1",
+   "front": "AI_EMBED syntax and return",
+   "back": "AI_EMBED(model, input) → VECTOR. The model comes FIRST. Text or a FILE image (voyage-multimodal-3 only; JPEG/WEBP/PNG/BMP, 10 MB, 8000×8000)."
+  },
+  {
+   "id": "D2a-F31",
+   "objective": "2.1",
+   "front": "768-dimension embedding models",
+   "back": "snowflake-arctic-embed-m-v1.5, snowflake-arctic-embed-m, e5-base-v2 (all EN, context 512). Legacy EMBED_TEXT_768."
+  },
+  {
+   "id": "D2a-F32",
+   "objective": "2.1",
+   "front": "1024-dimension embedding models",
+   "back": "snowflake-arctic-embed-l-v2.0 (multilingual, 512), -l-v2.0-8k (8192), nv-embed-qa-4 (EN), multilingual-e5-large, voyage-multilingual-2 (32k). Legacy EMBED_TEXT_1024."
+  },
+  {
+   "id": "D2a-F33",
+   "objective": "2.1",
+   "front": "AI_SIMILARITY",
+   "back": "AI_SIMILARITY(input1, input2 [, {'model': ...}]) → FLOAT -1..1 (cosine). Default text model snowflake-arctic-embed-l-v2.0, images voyage-multimodal-3. Text vs image not possible. Billed as AI_EMBED."
+  },
+  {
+   "id": "D2a-F34",
+   "objective": "2.1",
+   "front": "AI_FILTER: three forms",
+   "back": "AI_FILTER(text), AI_FILTER(predicate, file), AI_FILTER(PROMPT('... {0} {1}', c0, c1)). Returns BOOLEAN → WHERE, JOIN ON. Optimization up to 2-10× faster, -60 % tokens."
+  },
+  {
+   "id": "D2a-F35",
+   "objective": "2.2",
+   "front": "AI_TRANSCRIBE options and return",
+   "back": "AI_TRANSCRIBE(file [, {'timestamp_granularity': 'word'|'speaker'}]) → JSON {audio_duration, text} or {audio_duration, segments:[{start,end,text,speaker_label}]}."
+  },
+  {
+   "id": "D2a-F36",
+   "objective": "2.2",
+   "front": "AI_TRANSCRIBE limits and cost",
+   "back": "Max 700 MB; 90 min with word/speaker, 120 min without; speech within 5 s from the start for language detection; 50 tokens/s, minimum 10 s."
+  },
+  {
+   "id": "D2a-F37",
+   "objective": "2.1",
+   "front": "AI_REDACT syntax and modes",
+   "back": "AI_REDACT(input [, categories] [, return_error_details] [, mode]); mode 'redact' (default, VARCHAR with [NAME]) or 'detect' (OBJECT spans: category, start, end, text)."
+  },
+  {
+   "id": "D2a-F38",
+   "objective": "2.1",
+   "front": "AI_REDACT categories and limits",
+   "back": "NAME, EMAIL, PHONE_NUMBER, DATE_OF_BIRTH, GENDER, AGE, ADDRESS, NATIONAL_ID, PASSPORT, TAX_IDENTIFIER, PAYMENT_CARD_DATA, DRIVERS_LICENSE, IP_ADDRESS. Input+output 4096 tokens, output 1024 → chunk."
+  },
+  {
+   "id": "D2a-F39",
+   "objective": "2.1",
+   "front": "AI_COUNT_TOKENS syntax",
+   "back": "AI_COUNT_TOKENS('ai_complete', 'model', text) – the lowercase function name first, model only for functions with a model choice. Returns an INTEGER estimate of input tokens, text only, bills no tokens."
+  },
+  {
+   "id": "D2a-F40",
+   "objective": "2.2",
+   "front": "SPLIT_TEXT_RECURSIVE_CHARACTER syntax",
+   "back": "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(text, format, chunk_size [, overlap] [, separators]) → ARRAY; format 'none' | 'markdown'; chunk_size and overlap in CHARACTERS; default separators ['\\n\\n', '\\n', ' ', '']."
+  },
+  {
+   "id": "D2a-F41",
+   "objective": "2.2",
+   "front": "SPLIT_TEXT_MARKDOWN_HEADER syntax and return",
+   "back": "SNOWFLAKE.CORTEX.SPLIT_TEXT_MARKDOWN_HEADER(text, OBJECT_CONSTRUCT('#','h1','##','h2'), chunk_size [, overlap]) → array of {chunk, headers:{h1,h2}}."
+  },
+  {
+   "id": "D2a-F42",
+   "objective": "2.1",
+   "front": "VECTOR data type",
+   "back": "VECTOR(INT|FLOAT, dim), 32-bit elements, dim max 4096. No clustering key, not in VARIANT, no Iceberg/Snowpipe/search optimization/bind variables. Cast from ARRAY."
+  },
+  {
+   "id": "D2a-F43",
+   "objective": "2.1",
+   "front": "Similarity functions: when ASC and when DESC",
+   "back": "VECTOR_COSINE_SIMILARITY and VECTOR_INNER_PRODUCT: higher = more similar (DESC). VECTOR_L2_DISTANCE and VECTOR_L1_DISTANCE: lower = more similar (ASC). Arguments of the same type and dimension; no token cost."
+  },
+  {
+   "id": "D2a-F44",
+   "objective": "2.1",
+   "front": "VECTOR_TRUNCATE and VECTOR_NORMALIZE",
+   "back": "VECTOR_TRUNCATE(v, n) (alias VECTOR_TRUNC) takes the first n dimensions, does not normalize, n > dim = error. VECTOR_NORMALIZE(v) scales to unit L2 length. Normalize after truncating."
+  },
+  {
+   "id": "D2a-F45",
+   "objective": "2.1",
+   "front": "Aggregate vector functions",
+   "back": "VECTOR_SUM, VECTOR_MIN, VECTOR_MAX, VECTOR_AVG – element-wise across a group, same dimension and type; NULL if all inputs are NULL."
+  },
+  {
+   "id": "D2a-F46",
+   "objective": "2.2",
+   "front": "Cortex Search: chunk size and embedding models",
+   "back": "Chunks ≤512 tokens (~385 words). Default embedding snowflake-arctic-embed-m-v1.5 (768, EN); multilingual snowflake-arctic-embed-l-v2.0, -8k, voyage-multilingual-2. EMBEDDING_MODEL cannot be changed after creation."
+  },
+  {
+   "id": "D2a-F47",
+   "objective": "2.2",
+   "front": "Cortex Search: reranking and scoring_config",
+   "back": "Hybrid vector + keyword + semantic reranker (on by default). scoring_config: functions.numeric_boosts, functions.time_decays, weights {texts, vectors, reranker}, reranker: 'none' disables it. limit default 10, max 1000."
+  },
+  {
+   "id": "D2a-F48",
+   "objective": "2.2",
+   "front": "Cortex Search filter operators",
+   "back": "@eq (text/number), @contains (ARRAY), @gte/@lte (number, date), @primarykey, @and/@or/@not. Only on ATTRIBUTES columns, which must be in the source query."
+  },
+  {
+   "id": "D2a-F49",
+   "objective": "2.2",
+   "front": "Cortex Analyst: sample_values vs Cortex Search",
+   "back": "sample_values for low cardinality (1-10 values). cortex_search_service: {service, literal_column, database, schema} on the dimension for high cardinality / changing literals."
+  },
+  {
+   "id": "D2a-F50",
+   "objective": "2.2",
+   "front": "Cortex Analyst: VQR fields and custom instructions",
+   "back": "verified_queries: name, question, sql (logical tables with __), verified_at (UNIX), verified_by, use_as_onboarding_question. module_custom_instructions: sql_generation, question_categorization (legacy custom_instructions → sql_generation)."
+  },
+  {
+   "id": "D2a-F51",
+   "objective": "2.1",
+   "front": "AI_PARSE_DOCUMENT input limits",
+   "back": "Max file size 100 MB, max 2,000 pages per document, max page 10000×10000 px. Types: PDF, PPTX, DOCX, JPEG/JPG, PNG, TIFF/TIF, HTML, TXT. page_split only for PDF, PPTX, DOCX (other formats → error)."
+  },
+  {
+   "id": "D2a-F55",
+   "objective": "2.1",
+   "front": "AI function on many rows, some rows NULL, query succeeded – why?",
+   "back": "Row-level errors (input over the context/limit, unsupported file, etc.) return NULL by default and the query completes. Use return_error_details => TRUE → {value, error}. Exceptions that fail the statement: AI_REDACT (default), AI_EXTRACT without cross-region on a bad file."
+  }
+ ]
+}

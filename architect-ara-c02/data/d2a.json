@@ -1,0 +1,769 @@
+{
+ "domain": "D2a",
+ "title": "Architecture: Data Models & Sharing",
+ "weight": 27,
+ "questions": [
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A retailer is integrating 40 source systems (ERP, POS, e-shop, loyalty). Source structures change several times a year, auditors require full, reproducible history of every attribute change, and loads from the individual sources arrive at different times and must run in parallel without waiting for each other. Business users need simple, fast BI reports. Which architecture best meets these requirements?",
+   "options": [
+    "Load all sources directly into one denormalized star schema with SCD Type 1 dimensions that are overwritten on each load.",
+    "Build an insert-only Data Vault (hubs, links, satellites with hash keys) in the integration layer and expose star-schema information marts built as views or dynamic tables for BI.",
+    "Build a Data Vault and let business users query hubs, links and satellites directly from Snowsight dashboards.",
+    "Store every layer in hybrid tables with enforced foreign keys so that the referential integrity of the history is guaranteed."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Data Vault absorbs source changes, keeps full history in insert-only satellites and allows independent, parallel loads because hash keys are derived from business keys; a star-schema mart layer on top gives business users simple BI. A – SCD Type 1 overwrites history and a single star schema is fragile when sources change. C – the raw vault is too join-heavy for business users; a presentation layer is expected. D – hybrid tables are for OLTP, are limited to 2 TB per database and do not support streams, dynamic tables or replication.",
+   "source": "https://docs.snowflake.com/en/user-guide/join-elimination",
+   "id": "D2a-Q01"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A star schema has a large FACT_SALES table and a DIM_PRODUCTS table. Many BI-generated queries use FACT_SALES LEFT JOIN DIM_PRODUCTS but select only columns from the fact table. The ELT pipeline guarantees that product keys are unique and that every fact row has a matching product. The Architect wants the optimizer to skip the unnecessary join. What should be done?",
+   "options": [
+    "Convert DIM_PRODUCTS to a hybrid table so that the foreign key becomes enforced.",
+    "Enable the search optimization service on FACT_SALES.PRODUCT_ID.",
+    "Define a PRIMARY KEY on DIM_PRODUCTS and a FOREIGN KEY on FACT_SALES with the default NORELY property.",
+    "Define a PRIMARY KEY on DIM_PRODUCTS and a FOREIGN KEY on FACT_SALES, both with the RELY property."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: Snowflake performs join elimination only when the PK/UNIQUE/FK constraints have the RELY property; the pipeline is responsible for data actually matching the constraints. A – enforcement is not what enables join elimination, and hybrid tables are an OLTP feature. B – search optimization speeds up selective lookups, it does not remove joins. C – NORELY constraints are ignored by the optimizer for join elimination.",
+   "source": "https://docs.snowflake.com/en/user-guide/join-elimination",
+   "id": "D2a-Q02"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "A company is building a lakehouse. Requirements: (1) table data must be stored in the company's own Amazon S3 bucket in Apache Iceberg format; (2) Apache Spark jobs must read and write the same tables; (3) Snowflake must be able to use clustering keys on the tables and replicate them to a disaster recovery account. Which combination of actions meets these requirements? (Select TWO).",
+   "options": [
+    "Create Snowflake-managed Iceberg tables (CATALOG = 'SNOWFLAKE') on an external volume that points to the company's S3 bucket.",
+    "Create externally managed Iceberg tables through an AWS Glue catalog integration and add them to a failover group for replication.",
+    "Create external tables over the Parquet files with AUTO_REFRESH = TRUE.",
+    "Let Spark connect through the Snowflake Horizon Catalog Iceberg REST endpoint, authorized with Snowflake roles that have the required table privileges.",
+    "Give Spark an IAM role with direct write access to the Iceberg metadata files in the S3 location of the tables."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: Snowflake-managed Iceberg tables live in customer storage via an external volume and support clustering and replication; external engines such as Spark can read and write Snowflake-managed Iceberg tables through the Horizon Iceberg REST catalog with Snowflake RBAC. B – externally managed Iceberg tables cannot be replicated (or clustered). C – external tables are read-only and not Iceberg tables. E – third-party clients must not write directly to Snowflake-managed table files; writes go through the catalog API.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-iceberg-query-using-external-query-engine-snowflake-horizon",
+   "id": "D2a-Q03"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A data platform team maintains about 600 Iceberg tables in the AWS Glue Data Catalog, spread across 25 namespaces. New tables are created every day by Spark jobs. Analysts must query them from Snowflake, including new tables, without the platform team writing DDL for every table. Which solution requires the LEAST operational effort?",
+   "options": [
+    "Create a catalog integration with CATALOG_SOURCE = GLUE and a catalog-linked database that uses it, optionally filtered with ALLOWED_NAMESPACES.",
+    "Create one externally managed Iceberg table per Glue table and schedule a task that detects new tables and creates them.",
+    "Create external tables over each table's data folder with AUTO_REFRESH = TRUE.",
+    "Add the Glue catalog to a replication group so that Snowflake-managed copies are created automatically."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: a catalog-linked database polls the remote catalog (SYNC_INTERVAL_SECONDS, default 30), auto-discovers namespaces as schemas and registers tables without per-table DDL. B – works but needs custom automation per table. C – external tables ignore Iceberg metadata and need DDL per table. D – catalogs and catalog integrations cannot be replicated.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-iceberg-catalog-linked-database",
+   "id": "D2a-Q04"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "After creating a catalog-linked database over a remote Iceberg REST catalog, the security team assumes that the permissions defined in the remote catalog will automatically control who can query the tables in Snowflake. Which statement is correct?",
+   "options": [
+    "Remote catalog roles are synchronized into Snowflake as database roles during each sync.",
+    "Access is controlled only by the remote catalog; Snowflake grants on the linked database are ignored.",
+    "Remote users and roles are not synchronized; access in Snowflake must be granted with Snowflake RBAC, and masking policies and tags can be applied to the linked tables.",
+    "Only ACCOUNTADMIN can query tables in a catalog-linked database."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: Snowflake does not sync remote access control for catalog-linked databases, so access is managed with Snowflake privileges; masking policies and tags are supported. A – no sync of remote roles exists. B – Snowflake RBAC applies to the linked database like any other database. D – any role with the right grants can query.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-iceberg-catalog-linked-database",
+   "id": "D2a-Q05"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "An Architect designs a medallion pipeline with dynamic tables. Requirements: (1) raw JSON lands in a bronze table through Snowpipe; (2) a silver layer deduplicates the data and joins it to the PRODUCTS dimension; (3) the gold aggregate table must never be more than 15 minutes behind the source; (4) the silver layer must not refresh more often than gold actually needs. Which combination of settings meets these requirements? (Select TWO).",
+   "options": [
+    "Set TARGET_LAG = '1 minute' on the silver dynamic table to make sure gold always has fresh input.",
+    "Set TARGET_LAG = DOWNSTREAM on the silver dynamic table.",
+    "Call a stored procedure inside the silver dynamic table definition to perform the deduplication.",
+    "Implement the silver layer as a materialized view that joins the bronze table with PRODUCTS.",
+    "Set TARGET_LAG = '15 minutes' on the gold dynamic table."
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: TARGET_LAG = DOWNSTREAM makes the intermediate silver table refresh only when its consumers need it, and the 15-minute target lag on gold expresses the freshness requirement. A – a 1-minute lag on silver causes unnecessary refreshes and cost. C – dynamic table definitions cannot call stored procedures (or external functions). D – materialized views cannot contain joins.",
+   "source": "https://docs.snowflake.com/en/user-guide/dynamic-tables-about",
+   "id": "D2a-Q06"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A logistics application needs a backend store for shipment status. Requirements: (1) single-row reads and updates by SHIPMENT_ID with millisecond latency at high concurrency; (2) the database must reject duplicate SHIPMENT_IDs; (3) every shipment must reference an existing customer. The data volume is about 300 GB. Which design should be used?",
+   "options": [
+    "Hybrid tables for SHIPMENTS and CUSTOMERS in the same database, with a PRIMARY KEY on SHIPMENT_ID and a FOREIGN KEY to CUSTOMERS.",
+    "Standard tables with PRIMARY KEY and FOREIGN KEY constraints defined with RELY.",
+    "Interactive tables clustered by SHIPMENT_ID and queried through an interactive warehouse.",
+    "Transient tables with the search optimization service enabled on SHIPMENT_ID."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: hybrid tables are designed for OLTP point lookups and updates; their PK, UNIQUE and FK constraints are enforced, and FKs work between hybrid tables in the same database; 300 GB is within the 2 TB per-database quota. B – constraints on standard tables are not enforced (RELY only informs the optimizer). C – interactive tables do not support UPDATE/DELETE and do not enforce keys. D – search optimization helps lookups but does not enforce uniqueness or integrity and standard storage is not built for high-rate single-row updates.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-hybrid-table",
+   "id": "D2a-Q07"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "A team proposes moving the ORDERS table of an application to a hybrid table. Which of the following requirements CANNOT be met if ORDERS is a hybrid table? (Select TWO).",
+   "options": [
+    "Enforce a UNIQUE constraint on ORDER_NUMBER.",
+    "Clone the database that contains ORDERS for a test environment.",
+    "Give a logistics partner live, read-only access to ORDERS through Secure Data Sharing.",
+    "Replicate ORDERS to a disaster recovery account with a failover group.",
+    "Create a secondary index on CUSTOMER_ID that includes the STATUS column."
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: data sharing and replication are listed as unsupported features for hybrid tables. A – UNIQUE constraints are enforced on hybrid tables. B – cloning databases with hybrid tables is supported (with its own considerations). E – secondary indexes with INCLUDE columns are supported.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-hybrid-limitations",
+   "id": "D2a-Q08"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A SaaS company embeds a customer-facing dashboard in its web portal. Thousands of users query it concurrently, filtering by TENANT_ID and EVENT_DATE, and every query must return in under a second. The underlying silver table is updated every few minutes. Which design should the Architect choose?",
+   "options": [
+    "Hybrid tables queried by a multi-cluster standard warehouse.",
+    "A standard table with the query acceleration service enabled on the warehouse.",
+    "An interactive table that the pipeline updates with MERGE statements every minute.",
+    "An interactive table created with CTAS, CLUSTER BY (TENANT_ID, EVENT_DATE) and a TARGET_LAG, queried through an interactive warehouse."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: interactive tables queried through interactive warehouses are built for low-latency, high-concurrency workloads; CLUSTER BY on the filter columns is mandatory and TARGET_LAG keeps the table refreshed from its source. A – hybrid tables are only supported for compatibility on interactive warehouses and are not recommended for analytics. B – QAS helps large scans, not sub-second concurrency. C – interactive tables do not support DML except INSERT OVERWRITE; changes should flow through TARGET_LAG.",
+   "source": "https://docs.snowflake.com/en/user-guide/interactive",
+   "id": "D2a-Q09"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "An Architect explains interactive tables and interactive warehouses to the development team. Which statements are correct? (Select TWO).",
+   "options": [
+    "A query that runs longer than the fixed 5-second limit on an interactive warehouse is re-run on the configured FALLBACK_WAREHOUSE.",
+    "Interactive tables support UPDATE and DELETE in the same way as standard tables.",
+    "An interactive table must be created with a CLUSTER BY clause.",
+    "An interactive warehouse can be resized while it is running, without interrupting queries.",
+    "Interactive tables have a 7-day Fail-safe period like permanent tables."
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: queries on interactive warehouses have a fixed 5-second runtime limit and longer ones are re-run on the FALLBACK_WAREHOUSE; CREATE INTERACTIVE TABLE requires CLUSTER BY. B – only INSERT OVERWRITE is supported. D – resizing works only while the warehouse is suspended (error 090094 otherwise). E – interactive tables have Time Travel but no Fail-safe.",
+   "source": "https://docs.snowflake.com/en/user-guide/interactive",
+   "id": "D2a-Q10"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A data engineering team stages 30 TB of data every night. The staging data is rebuilt completely from source files each run, several tasks in different sessions read it, and nobody needs to recover it older than one day. The Architect must minimize storage cost. Which design is best?",
+   "options": [
+    "Permanent tables with DATA_RETENTION_TIME_IN_DAYS = 0.",
+    "Temporary tables created by the first task in the run.",
+    "Tables in a transient schema.",
+    "External tables over the source files."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: transient tables persist across sessions but have no Fail-safe and at most 1 day of Time Travel; a transient schema makes all its tables transient. A – permanent tables still incur 7 days of Fail-safe storage even with zero retention. B – temporary tables are visible only in the session that created them, so other tasks cannot read them. D – external tables are read-only and slower; the staging data is produced by transformations, not just files.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-temp-transient",
+   "id": "D2a-Q11"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "An audit team must query 5 years of Parquet files that a data lake team writes to S3 in a date-partitioned folder structure (no table format or catalog). The data is queried about once a month, must not be copied into Snowflake, and query speed is not critical. Which option should be used?",
+   "options": [
+    "Load the files into a Snowflake-managed Iceberg table with COPY INTO.",
+    "An external table over a stage, with a partition column derived from METADATA$FILENAME.",
+    "A hybrid table loaded with Snowpipe.",
+    "A catalog-linked database pointing at the S3 bucket."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: external tables query files in place, read-only, and partition columns derived from the path prune files; ideal for rarely queried data without a table format. A – COPY INTO copies the data. C – hybrid tables are for OLTP and do not support Snowpipe. D – a catalog-linked database needs a remote Iceberg REST or Glue catalog, which does not exist here.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-external-intro",
+   "id": "D2a-Q12"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "Which statements about structured data types (ARRAY, OBJECT, MAP) in Snowflake are correct? (Select TWO).",
+   "options": [
+    "A column of type MAP(FLOAT, VARCHAR) can store readings keyed by temperature value.",
+    "Structured OBJECT columns can be defined in standard tables and in Iceberg tables.",
+    "TRY_CAST can be used to convert a VARIANT value to OBJECT(city VARCHAR, zip VARCHAR) and return NULL on mismatch.",
+    "Structured-type columns are not supported in dynamic tables.",
+    "A structured ARRAY value can be compared with a VARIANT value using the = operator."
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: structured types are supported in standard and Iceberg tables, and are not supported in dynamic, hybrid or external tables. A – MAP keys must be VARCHAR or NUMBER with scale 0; floating-point keys are not allowed. C – TRY_CAST is not supported for structured types. E – structured values cannot be compared with semi-structured values.",
+   "source": "https://docs.snowflake.com/en/sql-reference/data-types-structured",
+   "id": "D2a-Q13"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A company receives JSON from a third-party API whose schema changes without notice several times a month. Loads must never fail because of a new or renamed field, but the analytics layer needs typed, validated columns. Which approach is best?",
+   "options": [
+    "Land the payload in a VARIANT column in bronze, then cast the needed fields to typed columns or structured types in silver.",
+    "Land the payload directly into an OBJECT(...) structured column so the schema is validated at load time.",
+    "Define a user-defined type for the full payload and use it as the column type in the bronze table.",
+    "Store the payload as MAP(VARCHAR, VARCHAR) in a hybrid table."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: VARIANT is schema-on-read and tolerates changing payloads in the raw layer; typing happens downstream where the structure is stable. B – a structured OBJECT requires exact key matches, so new or renamed fields would break the cast. C – a UDT is a fixed type and schema evolution does not support UDTs. D – hybrid tables do not support structured types and are not meant for raw landing.",
+   "source": "https://docs.snowflake.com/en/sql-reference/data-types-structured",
+   "id": "D2a-Q14"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "An Architect configures a semantic view for a sales Cortex Analyst deployment. The business wants Cortex Analyst to decline any question about employee salaries or other HR topics instead of attempting to generate SQL. Where should this instruction be placed?",
+   "options": [
+    "In a dimension defined with LABELS = (FILTER).",
+    "In the AI_SQL_GENERATION clause of the semantic view.",
+    "In AI_VERIFIED_QUERIES as a question paired with an empty SQL statement.",
+    "In the AI_QUESTION_CATEGORIZATION clause of the semantic view."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: AI_QUESTION_CATEGORIZATION holds instructions for how Cortex Analyst classifies questions, including which ones to reject. A – FILTER labels mark expressions usable as filters, not topics to refuse. B – AI_SQL_GENERATION guides how SQL is written (e.g. fiscal calendar rules), not whether to answer. C – verified queries are question/SQL pairs that must contain valid SQL.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-semantic-view",
+   "id": "D2a-Q15"
+  },
+  {
+   "objective": "2.1",
+   "type": "multi",
+   "q": "Semantic view SALES_SV is owned by the data platform team. Requirements: (1) the ANALYST role must query its metrics through a Cortex Agent and SQL; (2) the FINANCE_MODELER role must create its own semantic view that reuses SALES_SV through the IMPORTS clause. Which grants on SALES_SV are required? (Select TWO).",
+   "options": [
+    "OWNERSHIP on SALES_SV to ANALYST.",
+    "CREATE SEMANTIC VIEW on the schema of SALES_SV to ANALYST.",
+    "SELECT on SALES_SV to ANALYST.",
+    "USAGE on SALES_SV to ANALYST.",
+    "REFERENCES on SALES_SV to FINANCE_MODELER."
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: SELECT on a semantic view allows querying it and is enough for Cortex Agents; REFERENCES allows seeing its definition and is required to import it with IMPORTS. A – ownership is not needed to query. B – CREATE SEMANTIC VIEW is for creating new views, not querying. D – USAGE is not the privilege used for semantic views.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-semantic-view",
+   "id": "D2a-Q16"
+  },
+  {
+   "objective": "2.1",
+   "type": "single",
+   "q": "A company wants a reusable domain type CURRENCY_AMOUNT (NUMBER(18,2)) that is used consistently in table columns and in function signatures across a schema. Which statement is correct?",
+   "options": [
+    "This is not possible in Snowflake; use a VARIANT column with a comment instead.",
+    "Use CREATE DOMAIN currency_amount AS NUMBER(18,2), then change the precision later with ALTER DOMAIN.",
+    "Use CREATE TYPE currency_amount AS NUMBER(18,2) with a role that has CREATE TYPE on the schema; to change the definition later, drop and re-create the type.",
+    "Use CREATE TYPE and later run ALTER TYPE to widen the precision; all dependent columns and functions follow automatically."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: user-defined types are schema-level objects created with CREATE TYPE (privilege CREATE TYPE on the schema) and usable in columns, function/procedure signatures and casts; to change one you drop and re-create it, and dependent functions may then error. A – UDTs exist. B – CREATE DOMAIN is not Snowflake syntax. D – the definition is not changed in place with dependent objects following automatically.",
+   "source": "https://docs.snowflake.com/en/sql-reference/data-types-user-defined",
+   "id": "D2a-Q17"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "Two business units use the same Snowflake account. Finance wants Sales to read 12 tables from FIN_DB, with different Sales roles seeing different subsets of those tables, without copying data. Which approach should be used?",
+   "options": [
+    "Create a share and add the same account as its consumer.",
+    "Create database roles in FIN_DB for each subset, grant the object privileges to them, and grant the database roles to the Sales account roles.",
+    "Create a reader account for the Sales team and share FIN_DB to it.",
+    "Clone FIN_DB into SALES_DB every night and grant the Sales roles on the clone."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: inside one account, access is handled with RBAC; database roles package object privileges per subset and can be granted to account roles. A – Secure Data Sharing is between accounts; you do not share to your own account. C – a reader account adds cost and administration for something RBAC solves. D – clones diverge from live data and add maintenance.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-provider",
+   "id": "D2a-Q18"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A provider's Snowflake account runs on AWS eu-central-1. A new customer's Snowflake account runs on Azure West Europe. The provider must deliver a curated gold dataset that refreshes daily, with the least administrative effort. Which solution should be used?",
+   "options": [
+    "Publish a private listing for the customer with Cross-Cloud Auto-Fulfillment enabled.",
+    "Create a direct share and run ALTER SHARE ... ADD ACCOUNTS with the customer's account identifier.",
+    "Create a reader account for the customer in the provider's account.",
+    "Ask the customer to clone the provider's database into their own account."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: listings with Cross-Cloud Auto-Fulfillment replicate the data product to other regions and clouds automatically, with a refresh schedule. B – a direct share works only with accounts in the same region. C – a reader account would make the customer abandon its own account, and the provider would pay its compute. D – consumers cannot clone shared or foreign databases.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-intro",
+   "id": "D2a-Q19"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "A provider wants to publish listings to consumers in other regions using Cross-Cloud Auto-Fulfillment, managed by a dedicated LISTING_ADMIN role instead of ACCOUNTADMIN. Which steps are required? (Select TWO).",
+   "options": [
+    "ACCOUNTADMIN sets the account parameter ENABLE_AUTO_FULFILLMENT = TRUE.",
+    "The organization administrator calls SYSTEM$ENABLE_GLOBAL_DATA_SHARING_FOR_ACCOUNT for the provider account.",
+    "Each consumer creates a replication group that references the provider's share.",
+    "The provider creates a reader account in each target region.",
+    "Grant MANAGE LISTING AUTO FULFILLMENT on the account to LISTING_ADMIN, which also needs MODIFY on the listing."
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: ORGADMIN enables auto-fulfillment for the account with SYSTEM$ENABLE_GLOBAL_DATA_SHARING_FOR_ACCOUNT, and configuring it on a listing needs MANAGE LISTING AUTO FULFILLMENT on the account plus MODIFY on the listing. A – no such parameter. C – consumers do nothing for replication; Snowflake fulfills into a secure share area. D – reader accounts are not involved.",
+   "source": "https://docs.snowflake.com/en/collaboration/provider-listings-auto-fulfillment-manage-privileges",
+   "id": "D2a-Q20"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A company already uses replication groups for disaster recovery and owns a secondary account in AWS ap-southeast-2. It must give a partner in that region read access to two databases. Governance requires that the copy in the remote region sits in an account the company owns and controls, with a refresh schedule it defines. Which approach meets the requirements?",
+   "options": [
+    "Create a direct share in the primary account and add the partner's account.",
+    "Create a replication group with OBJECT_TYPES = DATABASES, SHARES and a REPLICATION_SCHEDULE, refresh it in the secondary account, and add the partner to the replicated share there.",
+    "Create a reader account in ap-southeast-2 from the primary account.",
+    "Create a secure view filtered with CURRENT_REGION() and share it directly with the partner."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: replicating databases and shares into your own account in the consumer's region, then adding the consumer to the replicated share, is the documented manual cross-region pattern and keeps the copy under your control. A – direct shares do not cross regions. C – reader accounts are created in the provider's region and serve non-Snowflake consumers. D – filtering does not move data across regions.",
+   "source": "https://docs.snowflake.com/en/user-guide/secure-data-sharing-across-regions-platforms",
+   "id": "D2a-Q21"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A small logistics partner has no Snowflake account and no data platform. It needs to run ad-hoc SQL on a secure view the provider maintains. The provider agrees to pay for the partner's usage but must prevent runaway costs. Which solution should be used?",
+   "options": [
+    "Create an external consumer and share the standard tables behind the view through open data sharing.",
+    "Create a direct share and add the partner using its company e-mail address.",
+    "Create a reader account with CREATE MANAGED ACCOUNT ... TYPE = READER, add it to the share, and put a resource monitor on the reader account's warehouse.",
+    "Create a reader account and grant it INSERT on a staging table so the partner can also upload its own data."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: a reader account gives a non-Snowflake consumer SQL access to the provider's shares; the provider pays for its compute, so resource monitors are recommended. A – open data sharing exposes only Snowflake-managed Iceberg tables to an external engine the consumer runs. B – shares are added to Snowflake accounts, not e-mail addresses. D – reader accounts cannot load or modify data (no INSERT, COPY INTO table).",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-reader-create",
+   "id": "D2a-Q22"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "A data provider must give a partner that runs Trino (and has no Snowflake account) live, read-only access to a curated dataset, without exporting files or keeping a second copy in the same region. Which combination of actions meets these requirements? (Select TWO).",
+   "options": [
+    "Store the curated dataset as Snowflake-managed Iceberg tables (CATALOG = 'SNOWFLAKE').",
+    "Convert the dataset to externally managed Iceberg tables registered in AWS Glue and share them through an external listing.",
+    "Create a reader account and give the partner the reader account's JDBC URL for Trino.",
+    "Create an external consumer, a share and an external listing, and let the partner connect with an Iceberg REST catalog client using a PAT or workload identity federation.",
+    "Run COPY INTO @stage daily and send the partner pre-signed URLs to the Parquet files."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: open data sharing serves non-Snowflake consumers through Iceberg REST catalog APIs and supports only Snowflake-managed Iceberg tables; the provider creates an external consumer (CREATE EXTERNAL CONSUMER privilege), share and external listing. B – externally managed Iceberg tables are not visible to external consumers. C – reader accounts are Snowflake accounts, not an Iceberg endpoint for Trino. E – file exports are copies and not live.",
+   "source": "https://docs.snowflake.com/en/user-guide/open-data-sharing",
+   "id": "D2a-Q23"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A provider shares market data with 50 consumer accounts. Each consumer may see only the rows it has paid for, entitlements change weekly, and the provider wants to maintain as few objects as possible. Which design should be used?",
+   "options": [
+    "One share per consumer, each with its own secure view that filters on a hard-coded account name.",
+    "A secure view that filters rows using CURRENT_ROLE() mapped to roles the consumers create.",
+    "A non-secure view filtered on CURRENT_USER(), shared with SECURE_OBJECTS_ONLY = FALSE.",
+    "A secure view that joins the data to an entitlement mapping table on CURRENT_ACCOUNT(), with the mapping table in a private schema not granted to the share."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: one share and one secure view; the view joins to a mapping table on CURRENT_ACCOUNT(), so each consumer account sees only its rows, and weekly changes are just updates to the mapping table. A – 50 shares and views is high maintenance. B and C – CURRENT_ROLE() and CURRENT_USER() return the consumer's values, which mean nothing to the provider and must not be used in shared secure objects; C also exposes the view definition.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-secure-views",
+   "id": "D2a-Q24"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "Secure view DB3.PUBLIC.V_SALES joins tables in DB1 and DB2. The provider must add V_SALES to share S1, whose objects live in DB3, without exposing the base tables. Which actions are required? (Select TWO).",
+   "options": [
+    "GRANT REFERENCE_USAGE ON DATABASE DB3 TO SHARE S1.",
+    "Grant REFERENCE_USAGE on DB1 and DB2 to a database role, then grant the database role to S1.",
+    "Make sure V_SALES is defined as a secure view.",
+    "Grant USAGE on the DB1 and DB2 schemas and SELECT on the base tables to S1.",
+    "GRANT REFERENCE_USAGE ON DATABASE DB1 and DB2 TO SHARE S1 before granting SELECT on V_SALES to S1."
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: a view referencing objects in other databases must be secure, and REFERENCE_USAGE is granted on each other referenced database (not the view's own database) before SELECT on the view. A – REFERENCE_USAGE is not granted on the database that contains the view (it gets USAGE). B – REFERENCE_USAGE cannot be granted to a database role. D – this would expose the base tables, which the requirement forbids.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-mutiple-db",
+   "id": "D2a-Q25"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A provider shares one database with a consumer whose finance and marketing teams must see different subsets of the shared objects. The provider wants a single share, and the consumer wants to map each subset to its own local roles. Which design should be used?",
+   "options": [
+    "Create database roles in the shared database, grant each subset of objects to a different database role, and grant the database roles to the share; the consumer grants each database role to its local roles.",
+    "The consumer grants IMPORTED PRIVILEGES on the shared database to both team roles and then revokes SELECT on individual tables.",
+    "Create database roles with FUTURE GRANTS on the schemas so that new tables automatically flow to the consumer's teams.",
+    "Create two reader accounts, one for each team."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: database roles granted to a share let the consumer grant fine-grained subsets to different local roles with GRANT DATABASE ROLE. B – IMPORTED PRIVILEGES is all-or-nothing; individual privileges on shared objects cannot be revoked. C – shared database roles do not support future grants. D – reader accounts are for consumers without Snowflake and add cost.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-sharing-provider",
+   "id": "D2a-Q26"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A provider on Business Critical Edition runs ALTER SHARE S1 ADD ACCOUNTS = partner_org.partner_acct, and the command fails because the partner account is on Enterprise Edition. The partner cannot change its edition, and the provider has approved sharing this non-regulated dataset. What should be done?",
+   "options": [
+    "Recreate the share with SECURE_OBJECTS_ONLY = FALSE.",
+    "Use a role with the OVERRIDE SHARE RESTRICTIONS privilege to run ALTER SHARE S1 ADD ACCOUNTS = partner_org.partner_acct SHARE_RESTRICTIONS = FALSE.",
+    "Have the organization administrator call SYSTEM$ENABLE_GLOBAL_DATA_SHARING_FOR_ACCOUNT.",
+    "Grant IMPORTED PRIVILEGES on the shared database to the partner account."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: sharing from Business Critical to a lower edition is blocked by default (SHARE_RESTRICTIONS = TRUE); setting it to FALSE on ADD ACCOUNTS requires OVERRIDE SHARE RESTRICTIONS. A – SECURE_OBJECTS_ONLY controls whether non-secure views can be shared. C – that function enables auto-fulfillment, not edition overrides. D – IMPORTED PRIVILEGES is granted by the consumer to its own roles.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-share",
+   "id": "D2a-Q27"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "A provider wants consumers to use its semantic view SALES_SV with Cortex Analyst and Cortex Agents in their own accounts. Which actions are required when building the share? (Select TWO).",
+   "options": [
+    "Grant only USAGE on SALES_SV to the share.",
+    "Grant REFERENCES and SELECT on SALES_SV to the share.",
+    "Share the stage that contains the old YAML semantic model file.",
+    "Grant SELECT on every table that SALES_SV references to the share.",
+    "Set SECURE_OBJECTS_ONLY = FALSE on the share, because semantic views cannot be shared otherwise."
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: the documented steps grant REFERENCES and SELECT on the semantic view to the share and SELECT on each underlying table. A – USAGE is not the privilege for semantic views. C – stages cannot be shared and the YAML file is not needed for a semantic view. E – semantic views are shareable without switching the share to non-secure objects.",
+   "source": "https://docs.snowflake.com/en/user-guide/views-semantic/sharing-semantic-views",
+   "id": "D2a-Q28"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "An advertiser and a publisher want to measure audience overlap and campaign reach on their joint customers. Neither party may see the other's raw customer records, and only approved query templates may run. The publisher, which will contribute data as a data provider, is on Standard Edition. Which statement is correct?",
+   "options": [
+    "All collaborators must use Business Critical Edition.",
+    "Data clean rooms are available only to providers with a public Snowflake Marketplace listing.",
+    "The publisher must move to Enterprise Edition to be a data provider; the owner and analysis runners can use Standard Edition.",
+    "There is no edition requirement because clean rooms are billed to the collaboration owner."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: in Snowflake Data Clean Rooms, data providers must use Enterprise Edition, while owners and analysis runners can use Standard Edition. A – Business Critical is not required. B – clean rooms do not require a Marketplace listing. D – edition requirements apply regardless of who pays.",
+   "source": "https://docs.snowflake.com/en/user-guide/cleanrooms/introduction",
+   "id": "D2a-Q29"
+  },
+  {
+   "objective": "2.2",
+   "type": "single",
+   "q": "A holding company wants a private, invite-only hub where its 30 external suppliers and its own business units publish and discover datasets. A central admin account must control which members can act as providers or consumers. Which option fits best?",
+   "options": [
+    "Public listings on the Snowflake Marketplace.",
+    "Direct shares between every pair of accounts.",
+    "Organizational listings on the Internal Marketplace.",
+    "A Data Exchange."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: a Data Exchange is a private hub for an invited group of accounts; the admin account adds members and assigns provider/consumer roles. A – Marketplace listings are public. B – pairwise direct shares do not scale and give no hub or discovery. C – organizational listings serve accounts within the same organization, while the suppliers are external companies.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-exchange",
+   "id": "D2a-Q30"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "A provider has a catalog-linked database over an Apache Iceberg REST catalog in AWS us-east-1. Consumers in Azure regions must query some of its tables. Which statements are correct? (Select TWO).",
+   "options": [
+    "Publish the tables through a listing with Cross-Cloud Auto-Fulfillment; Snowflake reads the external volume and creates Snowflake-managed Iceberg copies in the target regions, and the provider pays for egress, storage and compute.",
+    "Add the catalog-linked database to a replication group and add the consumers to the replicated share.",
+    "Consumers need read access to the provider's Iceberg REST catalog and S3 bucket.",
+    "Share the catalog-linked database object itself rather than individual tables.",
+    "Query each table in the catalog-linked database at least once before sharing it, so that it replicates correctly."
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct A and E: auto-fulfillment supports CLD tables on Iceberg REST catalogs by replicating them as Snowflake-managed Iceberg tables in target regions at the provider's cost, and tables must be queried once before sharing. B – catalog-linked databases cannot be replicated. C – consumers get a Snowflake-managed copy and do not need the provider's catalog or storage. D – you share the CLD's tables, not the CLD.",
+   "source": "https://docs.snowflake.com/en/collaboration/use-auto-fulfillment-with-open-table-formats",
+   "id": "D2a-Q31"
+  },
+  {
+   "objective": "2.2",
+   "type": "multi",
+   "q": "A provider is building a Snowflake Native App that must give consumers query access to provider-side semantic views and a Cortex Search service, without maintaining proxy views. Which approach should be used? (Select TWO).",
+   "options": [
+    "Create proxy views in the application package and grant them in the setup script.",
+    "Bundle a reader account with the app and share the objects to that reader account.",
+    "Declare the semantic views and the Cortex Search service in the shared_content section of the app manifest.",
+    "Keep the setup script only for logic that must run in the consumer account, such as Snowpark Container Services or external access.",
+    "Convert the semantic views into secure views, because Native Apps cannot share semantic views."
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: declaring shared_content in the manifest is the recommended, declarative way to share provider-side content; the framework handles grants and versioning without proxy views, and it supports semantic views and Cortex Search services. The setup script remains for logic that runs in the consumer account. A – the grant-based proxy-view path is what the requirement wants to avoid and cannot expose semantic views or Cortex Search. B – reader accounts are unrelated to apps. E – semantic views are supported in shared_content.",
+   "source": "https://docs.snowflake.com/en/developer-guide/native-apps/sharing-manifest-about",
+   "id": "D2a-Q32"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D2a-F01",
+   "objective": "2.1",
+   "front": "Data Vault vs star schema: where does each live in a medallion design?",
+   "back": "Data Vault (hubs/links/satellites, insert-only, hash keys, parallel loads, full history) in the integration/silver layer; star schema (facts + dimensions) as information marts in gold for BI and semantic views."
+  },
+  {
+   "id": "D2a-F02",
+   "objective": "2.1",
+   "front": "Which constraints are enforced on standard tables vs hybrid tables?",
+   "back": "Standard: only NOT NULL enforced; PK/UNIQUE/FK informational. Hybrid: PK (mandatory), UNIQUE, FK (only between hybrid tables in the same DB) and CHECK enforced at row level."
+  },
+  {
+   "id": "D2a-F03",
+   "objective": "2.1",
+   "front": "What does the RELY constraint property do?",
+   "back": "Lets the optimizer use PK/UNIQUE/FK for join elimination (unneeded LEFT JOIN, self-join, PK-FK inner join where only the key is used). If data violates the constraint, results can be wrong."
+  },
+  {
+   "id": "D2a-F04",
+   "objective": "2.1",
+   "front": "External volume: what is it?",
+   "back": "Account-level object holding the cloud identity (IAM role etc.) for the storage location of Iceberg tables. One volume can serve many tables. EXTERNAL_VOLUME = SNOWFLAKE_MANAGED puts Snowflake-managed Iceberg on Snowflake storage."
+  },
+  {
+   "id": "D2a-F05",
+   "objective": "2.1",
+   "front": "Snowflake-managed vs externally managed Iceberg: 4 key differences",
+   "back": "Managed (CATALOG='SNOWFLAKE'): Snowflake handles lifecycle, supports clustering, cloning, replication, streams, Time Travel. Externally managed (catalog integration): external catalog owns metadata; no replication, cloning, clustering; auto-refresh of metadata."
+  },
+  {
+   "id": "D2a-F06",
+   "objective": "2.1",
+   "front": "Catalog-linked database: what and key limits?",
+   "back": "CREATE DATABASE ... LINKED_CATALOG = (CATALOG = '<integration>'): auto-discovers namespaces/tables from an Iceberg REST catalog or Glue (SYNC_INTERVAL_SECONDS default 30). Remote RBAC not synced; no replication/cloning; ALLOWED_WRITE_OPERATIONS = ALL | NONE."
+  },
+  {
+   "id": "D2a-F07",
+   "objective": "2.1",
+   "front": "How do external engines (Spark, Trino) reach Snowflake tables?",
+   "back": "Horizon Iceberg REST Catalog API (https://<account>.snowflakecomputing.com/polaris/api/catalog). Only Snowflake-managed Iceberg tables; auth via OAuth, key-pair, PAT or WIF; Snowflake RBAC applies; 0.5 credit per million calls."
+  },
+  {
+   "id": "D2a-F08",
+   "objective": "2.1",
+   "front": "Dynamic tables: TARGET_LAG options and minimum",
+   "back": "Duration (min 60 seconds) or DOWNSTREAM (refresh only when dependents need it; use on intermediate tables)."
+  },
+  {
+   "id": "D2a-F09",
+   "objective": "2.1",
+   "front": "Dynamic table REFRESH_MODE values",
+   "back": "AUTO (decided at creation), INCREMENTAL, FULL; newer docs add ADAPTIVE (recommended for incremental workloads) and CUSTOM_INCREMENTAL (own DML logic)."
+  },
+  {
+   "id": "D2a-F10",
+   "objective": "2.1",
+   "front": "When are dynamic tables NOT a fit?",
+   "back": "Definition needs stored procedures or external functions; freshness below 60 s; structured-type columns. Use streams + tasks instead."
+  },
+  {
+   "id": "D2a-F11",
+   "objective": "2.1",
+   "front": "Transient vs temporary vs permanent: Time Travel and Fail-safe",
+   "back": "Temporary: session only, TT 0-1 day, no Fail-safe. Transient: persists, TT 0-1 day, no Fail-safe. Permanent: TT up to 1 day (Standard) / 90 days (Enterprise+), 7-day Fail-safe."
+  },
+  {
+   "id": "D2a-F12",
+   "objective": "2.1",
+   "front": "Hybrid tables: quotas",
+   "back": "2 TB active data per database; ~16,000 ops/s per database (80/20 read/write); up to 200 databases with hybrid tables per account; not in trial accounts."
+  },
+  {
+   "id": "D2a-F13",
+   "objective": "2.1",
+   "front": "Hybrid tables: unsupported features (name 6)",
+   "back": "Data sharing, replication, streams, dynamic tables, materialized views, Fail-safe, clustering keys, search optimization, QAS, Snowpipe/Snowpipe Streaming, table UNDROP."
+  },
+  {
+   "id": "D2a-F14",
+   "objective": "2.1",
+   "front": "Interactive tables: creation rules",
+   "back": "CREATE INTERACTIVE TABLE ... CLUSTER BY (...) AS SELECT (CTAS, CLUSTER BY mandatory); optional TARGET_LAG (min 60 s) + WAREHOUSE for refresh; no DML except INSERT OVERWRITE; no Fail-safe."
+  },
+  {
+   "id": "D2a-F15",
+   "objective": "2.1",
+   "front": "Interactive warehouse: key limits",
+   "back": "5-second query limit (longer queries re-run on FALLBACK_WAREHOUSE); AUTO_SUSPEND min 3600 s; resize only when suspended; up to 100 tables attached for cache warming."
+  },
+  {
+   "id": "D2a-F16",
+   "objective": "2.1",
+   "front": "External tables: when to use",
+   "back": "Query files in place (read-only) with low query frequency, no table format; VALUE + METADATA$FILENAME columns, partition columns from path, AUTO_REFRESH via event notifications."
+  },
+  {
+   "id": "D2a-F17",
+   "objective": "2.1",
+   "front": "Structured types: syntax and where allowed",
+   "back": "ARRAY(t), OBJECT(k t, ...), MAP(key_t, val_t). Allowed in standard and Iceberg tables; NOT in dynamic, hybrid or external tables. MAP keys only VARCHAR or NUMBER scale 0."
+  },
+  {
+   "id": "D2a-F18",
+   "objective": "2.1",
+   "front": "VARIANT vs structured types: when to use each",
+   "back": "VARIANT for raw/bronze, changing schemas (schema-on-read). Structured for stable nested data, typed validation, Iceberg list/struct/map. No TRY_CAST for structured; cannot compare with VARIANT."
+  },
+  {
+   "id": "D2a-F19",
+   "objective": "2.1",
+   "front": "User-defined types",
+   "back": "CREATE TYPE age AS NUMBER(3,0); schema-level; needs CREATE TYPE on schema; usable in columns, function signatures, casts; change = drop and re-create; no schema evolution support."
+  },
+  {
+   "id": "D2a-F20",
+   "objective": "2.1",
+   "front": "Semantic view building blocks and clause order",
+   "back": "TABLES (logical tables, PK, synonyms) → RELATIONSHIPS → FACTS → DIMENSIONS → METRICS; then AI_SQL_GENERATION, AI_QUESTION_CATEGORIZATION, AI_VERIFIED_QUERIES. Query via SEMANTIC_VIEW(... METRICS ... DIMENSIONS ...)."
+  },
+  {
+   "id": "D2a-F21",
+   "objective": "2.1",
+   "front": "Semantic view: SELECT vs REFERENCES",
+   "back": "SELECT: query it (enough for Cortex Agents). REFERENCES: see its definition (DESCRIBE/SHOW) and import it via IMPORTS. Creating needs CREATE SEMANTIC VIEW on schema + SELECT on base tables."
+  },
+  {
+   "id": "D2a-F22",
+   "objective": "2.2",
+   "front": "Direct share: scope and steps",
+   "back": "Same region only. CREATE SHARE → GRANT USAGE on DB and schema → GRANT SELECT on objects → ALTER SHARE ... ADD ACCOUNTS = org.account. Consumer: CREATE DATABASE ... FROM SHARE; GRANT IMPORTED PRIVILEGES."
+  },
+  {
+   "id": "D2a-F23",
+   "objective": "2.2",
+   "front": "Two ways to share across regions/clouds",
+   "back": "(1) Listing + Cross-Cloud Auto-Fulfillment (Snowflake replicates to a secure share area; provider pays). (2) Replication group with OBJECT_TYPES = DATABASES, SHARES into your own account in the target region, then add consumers to the replicated share."
+  },
+  {
+   "id": "D2a-F24",
+   "objective": "2.2",
+   "front": "Auto-fulfillment: who enables it and which privilege?",
+   "back": "ORGADMIN: SYSTEM$ENABLE_GLOBAL_DATA_SHARING_FOR_ACCOUNT. Role managing it: MANAGE LISTING AUTO FULFILLMENT on account + MODIFY on listing. Refresh: interval (1 min - 8 days), schedule, or SYSTEM$TRIGGER_LISTING_REFRESH. Not on trial accounts."
+  },
+  {
+   "id": "D2a-F25",
+   "objective": "2.2",
+   "front": "Reader accounts: key facts",
+   "back": "CREATE MANAGED ACCOUNT ... TYPE = READER (CREATE ACCOUNT privilege). Provider pays all compute; default max 75; read-only (no DML, no loading, no CREATE SHARE); use resource monitors."
+  },
+  {
+   "id": "D2a-F26",
+   "objective": "2.2",
+   "front": "Open data sharing (non-Snowflake consumers)",
+   "back": "External consumer (CREATE EXTERNAL CONSUMER) + share + external listing; consumer uses an Iceberg REST client with PAT or WIF. Only Snowflake-managed Iceberg tables. External consumer bound to one region."
+  },
+  {
+   "id": "D2a-F27",
+   "objective": "2.2",
+   "front": "SECURE_OBJECTS_ONLY",
+   "back": "CREATE SHARE parameter, default TRUE (only secure objects). FALSE allows non-secure views; cannot be set back to TRUE."
+  },
+  {
+   "id": "D2a-F28",
+   "objective": "2.2",
+   "front": "SHARE_RESTRICTIONS and OVERRIDE SHARE RESTRICTIONS",
+   "back": "Default TRUE blocks sharing from Business Critical to lower-edition accounts. ALTER SHARE ... ADD ACCOUNTS = x SHARE_RESTRICTIONS = FALSE, requires OVERRIDE SHARE RESTRICTIONS. HIPAA → non-HIPAA not allowed."
+  },
+  {
+   "id": "D2a-F29",
+   "objective": "2.2",
+   "front": "REFERENCE_USAGE",
+   "back": "GRANT REFERENCE_USAGE ON DATABASE <other_db> TO SHARE s: needed when a shared secure view references objects in other databases of the same account; grant before SELECT on the view; cannot be granted to a database role."
+  },
+  {
+   "id": "D2a-F30",
+   "objective": "2.2",
+   "front": "Per-consumer row filtering in shares",
+   "back": "Secure view (or row access policy) joining a mapping table on CURRENT_ACCOUNT(); mapping table kept in a private schema. Never use CURRENT_USER/CURRENT_ROLE. Test with ALTER SESSION SET SIMULATED_DATA_SHARING_CONSUMER (not for secure UDFs)."
+  },
+  {
+   "id": "D2a-F31",
+   "objective": "2.2",
+   "front": "Sharing semantic views: grants",
+   "back": "GRANT REFERENCES and SELECT ON SEMANTIC VIEW to the share + SELECT on each underlying table. Works with private, Marketplace and organizational listings. Sharing an agent requires sharing its semantic views."
+  },
+  {
+   "id": "D2a-F32",
+   "objective": "2.2",
+   "front": "Direct share vs listing vs Data Exchange vs Marketplace vs clean room",
+   "back": "Direct: same region, specific accounts. Listing: metadata, any region via auto-fulfillment, paid option. Data Exchange: invite-only hub with admin. Marketplace: public. Clean room: partners analyze joint data via approved templates; data providers need Enterprise."
+  }
+ ]
+}

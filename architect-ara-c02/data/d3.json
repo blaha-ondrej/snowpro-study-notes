@@ -1,0 +1,873 @@
+{
+ "domain": "D3",
+ "title": "Data Engineering",
+ "weight": 20,
+ "questions": [
+  {
+   "id": "D3-Q01",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A logistics company streams about 40,000 telemetry events per second from Kafka. Requirements: (1) events must be queryable in Snowflake within 10 seconds; (2) ingestion must be exactly-once per Kafka partition; (3) operational overhead must be minimal; (4) no warehouse may be required for ingestion. Which solution meets these requirements?",
+   "options": [
+    "Deploy the Snowflake Connector for Kafka v4, which uses the Snowpipe Streaming high-performance architecture with ordered, exactly-once delivery.",
+    "Configure the Snowflake Connector for Kafka v3 with snowflake.ingestion.method = SNOWPIPE and an auto-ingest pipe on the internal stage.",
+    "Write Kafka messages to S3 with a sink connector and run COPY INTO every minute from a serverless task.",
+    "Use an external function called by a task every 10 seconds to pull messages from the Kafka REST proxy."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: Kafka connector v4 runs only on Snowpipe Streaming high-performance (serverless, per-GB billing), delivers exactly-once and ordered with 5–10 s latency. B – file-based Snowpipe mode adds file staging latency (~1 min) and is the legacy v3 path. C – COPY every minute misses the 10 s requirement and needs a warehouse. D – external functions are not an ingestion engine, tasks run at most every 10 s when triggered, and this is high-overhead.",
+   "source": "https://docs.snowflake.com/en/connectors/kafkahp/about"
+  },
+  {
+   "id": "D3-Q02",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An Architect loads files into a table with a Snowpipe auto-ingest pipe. A source system re-sends a corrected file with the SAME name and path 20 days after the original was loaded. What happens?",
+   "options": [
+    "Snowpipe ignores the file because pipe load metadata never expires.",
+    "Snowpipe loads the file again because pipe load metadata is kept for only 14 days, which can create duplicates.",
+    "Snowpipe replaces the previously loaded rows with the corrected rows automatically.",
+    "Snowpipe rejects the file and sends an error notification because the name already exists in table load metadata (64 days)."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: the pipe keeps load metadata for 14 days; after that a re-staged file with the same name loads again → possible duplicates (design MERGE/dedup downstream). A – metadata expires after 14 days. C – Snowpipe only appends, it never replaces rows. D – the 64-day metadata applies to bulk COPY, and Snowpipe doesn't reject/notify for already-seen files.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-snowpipe-intro"
+  },
+  {
+   "id": "D3-Q03",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A retailer receives JSON files from 300 stores into an S3 bucket throughout the day. Requirements: (1) new columns added by stores must appear in the target table automatically; (2) no warehouse should be managed for loading; (3) the loading role must have the minimum privileges required. Which TWO actions are required? (Select TWO).",
+   "options": [
+    "Create a Snowpipe with AUTO_INGEST = TRUE whose COPY statement uses MATCH_BY_COLUMN_NAME, on a table with ENABLE_SCHEMA_EVOLUTION = TRUE.",
+    "Run INFER_SCHEMA in a task every hour and execute ALTER TABLE ADD COLUMN for new keys.",
+    "Grant the EVOLVE SCHEMA privilege on the target table to the role that owns the pipe.",
+    "Grant the EVOLVE SCHEMA privilege to the role of the user who uploads files to S3.",
+    "Set ERROR_ON_COLUMN_COUNT_MISMATCH = TRUE in the JSON file format."
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: schema evolution needs ENABLE_SCHEMA_EVOLUTION + MATCH_BY_COLUMN_NAME and, for Snowpipe, the pipe owner role must have EVOLVE SCHEMA (or OWNERSHIP). B – manual and needs a warehouse; schema evolution does it natively. D – the S3 uploader is not a Snowflake role performing the load. E – that option is for CSV and must be FALSE when used with schema evolution.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-schema-evolution"
+  },
+  {
+   "id": "D3-Q04",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A team must load 18 months of historical Parquet files (40 TB) once and then load new files continuously as they arrive. Which design MINIMIZES cost and risk of duplicate loads?",
+   "options": [
+    "Create one Snowpipe for all folders and call ALTER PIPE REFRESH to load the historical files.",
+    "Use Snowpipe Streaming to replay the historical files row by row, then switch to Snowpipe.",
+    "Run a one-time COPY INTO with a large warehouse for the historical folders, then create an auto-ingest Snowpipe restricted to the folder/prefix that receives new files.",
+    "Create an external table over all files and a materialized view to persist them."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: bulk COPY with a temporarily large warehouse is the efficient backfill; separating prefixes keeps live and historical loads from overlapping. A – ALTER PIPE REFRESH only queues recently staged files (it isn't meant for large historical backfill). B – Streaming is for rows from applications, not replaying files. D – an MV on an external table is a query accelerator, not a loading strategy, and adds maintenance cost.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-overview"
+  },
+  {
+   "id": "D3-Q05",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A financial firm wants a data lake in its own Amazon S3 buckets in Apache Iceberg format. Requirements: (1) Snowflake must write and perform compaction; (2) an external Spark engine must read the same tables without copies; (3) tables must be replicated to a DR region. Which TWO design choices meet the requirements? (Select TWO).",
+   "options": [
+    "Create externally managed Iceberg tables using an AWS Glue catalog integration.",
+    "Create Snowflake-managed Iceberg tables (CATALOG = 'SNOWFLAKE') on an external volume pointing to the customer's S3 bucket.",
+    "Use external tables with AUTO_REFRESH = TRUE over the Parquet data files.",
+    "Let Spark read the tables through the Snowflake Horizon Catalog Iceberg REST endpoint.",
+    "Use a catalog-linked database so Spark writes the tables and Snowflake replicates them."
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: Snowflake-managed Iceberg tables get Snowflake writes, maintenance (compaction) and replication; external engines read them through Horizon Catalog. A – externally managed tables get no lifecycle maintenance and no replication. C – external tables are read-only and not Iceberg-managed. E – catalog-linked databases hold externally managed tables, which don't support replication.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-iceberg"
+  },
+  {
+   "id": "D3-Q06",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An Architect creates a dynamic table with REFRESH_MODE = AUTO. A month later, a developer wants to force incremental refresh. What must be done?",
+   "options": [
+    "Run ALTER DYNAMIC TABLE ... SET REFRESH_MODE = INCREMENTAL.",
+    "Nothing; AUTO re-evaluates the best mode before every refresh.",
+    "Set TARGET_LAG = DOWNSTREAM, which switches the table to incremental refresh.",
+    "Recreate the table with CREATE OR REPLACE (or CREATE OR ALTER) DYNAMIC TABLE specifying REFRESH_MODE = INCREMENTAL."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: REFRESH_MODE can't be changed with ALTER; use CREATE OR REPLACE or CREATE OR ALTER. A – not allowed. B – AUTO resolves once at creation time and is not re-evaluated. C – TARGET_LAG controls freshness scheduling, not refresh mode.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-dynamic-table"
+  },
+  {
+   "id": "D3-Q07",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A dynamic table joins ORDERS and CUSTOMERS and computes MEDIAN(order_amount) per region. The Architect sets REFRESH_MODE = INCREMENTAL and the CREATE statement fails. Why?",
+   "options": [
+    "Dynamic tables can't contain joins in incremental mode.",
+    "INCREMENTAL requires TARGET_LAG = DOWNSTREAM.",
+    "Exact median is not supported for incremental refresh, so the table must use FULL (or remove the construct).",
+    "INCREMENTAL mode requires an INITIALIZATION_WAREHOUSE."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: exact percentiles/median (and EXCEPT/INTERSECT) are not incrementalizable; with INCREMENTAL the CREATE fails. A – joins are supported incrementally. B – target lag is unrelated to refresh mode. D – INITIALIZATION_WAREHOUSE is optional.",
+   "source": "https://docs.snowflake.com/en/user-guide/dynamic-tables-refresh"
+  },
+  {
+   "id": "D3-Q08",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A company migrates a 5-year transaction history table to a dynamic table pipeline. Requirements: (1) history older than 30 days must never be recomputed; (2) the existing history must be reused without recomputing it from source; (3) refresh cost must be minimized. Which TWO clauses should the Architect use in CREATE DYNAMIC TABLE? (Select TWO).",
+   "options": [
+    "SCHEDULER = DISABLE",
+    "INITIALIZE = ON_SCHEDULE",
+    "FROZEN WHERE (txn_date < CURRENT_DATE() - 30)",
+    "REFRESH_MODE = FULL",
+    "BACKFILL FROM legacy.transactions_history"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: FROZEN WHERE (formerly IMMUTABLE WHERE) marks a region that won't be recomputed; BACKFILL FROM seeds it from the existing table. A – disables automatic refresh, not related to history. B – only delays initial population; it still computes everything. D – FULL recomputes all data each refresh, maximizing cost.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-dynamic-table"
+  },
+  {
+   "id": "D3-Q09",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An application team needs single-row reads and writes by primary key with sub-10 ms latency, enforced uniqueness, and the ability to join this data with analytical tables in Snowflake. Which table type should be used?",
+   "options": [
+    "Hybrid table",
+    "Interactive table",
+    "Transient table with a clustering key on the key column",
+    "Snowflake-managed Iceberg table"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: hybrid tables provide row-store point lookups, enforced PRIMARY KEY/UNIQUE/FK and row-level locking, and can be joined with standard tables. B – interactive tables serve low-latency analytic reads but don't support UPDATE/DELETE. C – clustering doesn't give OLTP latency or enforce uniqueness. D – Iceberg tables are analytic, not OLTP.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-hybrid-limitations"
+  },
+  {
+   "id": "D3-Q10",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A customer-facing dashboard needs hundreds of concurrent queries with sub-second response over a 2 TB aggregate table that is refreshed every 5 minutes from a silver table. Which design is MOST appropriate?",
+   "options": [
+    "Create a hybrid table and update it every 5 minutes with a MERGE task.",
+    "Create a materialized view with a join to the dimension tables.",
+    "Create an external table and enable search optimization on it.",
+    "Create an INTERACTIVE TABLE with CLUSTER BY and TARGET_LAG = '5 minutes', and serve it from an interactive warehouse with a fallback standard warehouse."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: interactive tables + interactive warehouses target low-latency high-concurrency serving; TARGET_LAG auto-refreshes from the source; queries over 5 s retry on the fallback warehouse. A – hybrid tables are for OLTP point operations, not large analytic aggregates. B – MVs can't contain joins. C – external tables are slow and search optimization targets selective lookups.",
+   "source": "https://docs.snowflake.com/en/user-guide/interactive"
+  },
+  {
+   "id": "D3-Q11",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An interactive table is used by a dashboard. A data steward asks to DELETE rows for a customer who requested erasure. What should the Architect do?",
+   "options": [
+    "Run DELETE on the interactive table using the interactive warehouse.",
+    "Delete the rows in the source table; the interactive table's auto-refresh (or INSERT OVERWRITE refresh) propagates the change.",
+    "Add a row access policy; deleting rows is not possible in Snowflake once loaded into interactive tables.",
+    "Run UPDATE to set PII columns to NULL in the interactive table."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: interactive tables don't support UPDATE/DELETE (only INSERT OVERWRITE); change the source and let the refresh propagate. A and D – DML other than INSERT OVERWRITE isn't supported. C – a row access policy hides rows but doesn't erase them, and erasure is possible via the source.",
+   "source": "https://docs.snowflake.com/en/user-guide/interactive"
+  },
+  {
+   "id": "D3-Q12",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A manufacturer wants near real-time replication of an on-premises Oracle ERP into Snowflake. Requirements: (1) CDC with minimal custom code; (2) no third-party ELT licence; (3) data must not traverse the public internet before landing, and the data plane must run in the customer's VPC. Which TWO choices meet the requirements? (Select TWO).",
+   "options": [
+    "Use the Openflow Connector for Oracle (CDC through XStream).",
+    "Use Snowpipe auto-ingest on Oracle redo log files copied to S3.",
+    "Use the Snowflake Connector for Kafka v4 directly against the Oracle database.",
+    "Deploy Openflow as Bring Your Own Cloud (BYOC) in the customer's VPC.",
+    "Use external tables over Oracle Data Pump exports."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: the Openflow Connector for Oracle (GA Feb 2026) provides CDC; BYOC runs the data plane in the customer's cloud. B – redo logs aren't loadable data files. C – the Kafka connector reads Kafka topics, not Oracle. E – Data Pump dumps aren't a supported external table format and aren't CDC.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-integration/openflow/about"
+  },
+  {
+   "id": "D3-Q13",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A data engineering team has 200 existing PySpark jobs on a self-managed Spark cluster that read and write Snowflake tables. They want to eliminate the Spark cluster with minimal code changes. Which option should the Architect recommend?",
+   "options": [
+    "Snowflake Connector for Spark with query pushdown",
+    "Snowpark Connect for Apache Spark",
+    "Rewrite all jobs in Snowflake Scripting stored procedures",
+    "Openflow with custom NiFi processors"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Snowpark Connect runs Spark DataFrame/Spark SQL code via the Spark Connect protocol on Snowflake warehouses—no cluster. A – the Spark connector still requires the customer's Spark cluster. C – a full rewrite isn't minimal change. D – Openflow is for data integration, not executing Spark jobs.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-connect/snowpark-connect-overview"
+  },
+  {
+   "id": "D3-Q14",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A healthcare company must enforce data quality on a SILVER.PATIENT_VISITS table. Requirements: (1) the number of NULL patient IDs and duplicate visit IDs must be measured automatically whenever the table changes; (2) violations must be visible to stewards; (3) no warehouse should be provisioned for the checks. Which TWO actions should be taken? (Select TWO).",
+   "options": [
+    "Declare PRIMARY KEY and UNIQUE constraints on the standard table to reject duplicates.",
+    "Associate system data metric functions (NULL_COUNT, DUPLICATE_COUNT) with the columns and set DATA_METRIC_SCHEDULE = 'TRIGGER_ON_CHANGES'.",
+    "Create a materialized view that filters out NULL patient IDs.",
+    "Create a stream and a user-managed warehouse task that counts NULLs every minute.",
+    "Define expectations on the DMFs so failing values are reported as expectation violations."
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: DMFs run on serverless compute (Enterprise Edition), can trigger on changes, and expectations turn results into violations. A – PK/UNIQUE are not enforced on standard tables. C – an MV hides bad rows but doesn't measure quality. D – requires a warehouse and custom code.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-quality-intro"
+  },
+  {
+   "id": "D3-Q15",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A compliance policy requires that event rows older than 2 years are moved to the cheapest archive storage and deleted after 7 years total, with rare restores acceptable within 2 days. Which approach meets this with the LEAST operational effort?",
+   "options": [
+    "A storage lifecycle policy with ARCHIVE_TIER = COOL and ARCHIVE_FOR_DAYS = 30.",
+    "A nightly task that unloads old rows to S3 Glacier with COPY INTO <location> and deletes them.",
+    "Set DATA_RETENTION_TIME_IN_DAYS = 2555 on the table.",
+    "A storage lifecycle policy with ARCHIVE_TIER = COLD and ARCHIVE_FOR_DAYS = 1825, attached to the table."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: COLD is the cheapest tier (~1/4 of COOL, retrieval up to 48 h, minimum 180 days) and the policy expires rows after the archive period automatically. A – COOL minimum archive period is 90 days, so 30 is invalid, and COOL is costlier. B – custom unload/delete adds effort. C – Time Travel retention (max 90 days) isn't archiving.",
+   "source": "https://docs.snowflake.com/en/user-guide/storage-management/storage-lifecycle-policies"
+  },
+  {
+   "id": "D3-Q16",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A partner requests a daily export of a 300 GB sales table to their S3 bucket, organized in date folders, readable by Spark. Which COPY INTO <location> configuration is correct?",
+   "options": [
+    "FILE_FORMAT = (TYPE = PARQUET), PARTITION BY ('date=' || TO_VARCHAR(sale_date)), HEADER = TRUE",
+    "FILE_FORMAT = (TYPE = AVRO), PARTITION BY (sale_date), SINGLE = TRUE",
+    "FILE_FORMAT = (TYPE = PARQUET), OVERWRITE = TRUE, PARTITION BY (sale_date), INCLUDE_QUERY_ID = FALSE",
+    "FILE_FORMAT = (TYPE = JSON) from the relational columns, SINGLE = TRUE, MAX_FILE_SIZE = 300 GB"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: Parquet with a string partition expression creates date folders; HEADER = TRUE keeps real column names. B – Avro isn't an unload format, and SINGLE with 300 GB is impossible. C – OVERWRITE isn't supported with PARTITION BY and INCLUDE_QUERY_ID can't be FALSE with it. D – JSON unload needs a VARIANT column and MAX_FILE_SIZE max is 5 GB.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/copy-into-location"
+  },
+  {
+   "id": "D3-Q17",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A security team wants to prevent users from exfiltrating data via COPY INTO <location>. Which TWO account-level parameters help? (Select TWO).",
+   "options": [
+    "PREVENT_UNLOAD_TO_INLINE_URL",
+    "PREVENT_UNLOAD_TO_INTERNAL_STAGES",
+    "ALLOW_CLIENT_MFA_CACHING",
+    "ENABLE_UNLOAD_PHYSICAL_TYPE_OPTIMIZATION",
+    "MAX_DATA_EXTENSION_TIME_IN_DAYS"
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Correct A and B: PREVENT_UNLOAD_TO_INLINE_URL blocks ad hoc unloads to URLs with inline credentials; PREVENT_UNLOAD_TO_INTERNAL_STAGES blocks unloads to internal stages (then GET). C – caches MFA tokens for client logins, unrelated to unloading. D – Parquet type optimization, unrelated. E – stream staleness, unrelated.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/copy-into-location"
+  },
+  {
+   "id": "D3-Q18",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A corporate firewall blocks outbound traffic. Users can connect with JDBC, but PUT and GET commands fail. What should the Architect do?",
+   "options": [
+    "Enable network policies with ALLOWED_IP_LIST for the client IPs.",
+    "Switch from JDBC to the SQL API, which supports PUT and GET over HTTPS.",
+    "Run SYSTEM$ALLOWLIST() and add all returned hosts, including STAGE entries, to the firewall allowlist (validate with SnowCD).",
+    "Create a storage integration for the internal stage."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: SYSTEM$ALLOWLIST returns the deployment, STAGE, OCSP and other hosts; missing STAGE hosts break file transfers. A – network policies control inbound access to Snowflake, not the client's outbound firewall. B – the SQL API doesn't replace file transfer. D – storage integrations are for external stages.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/system_allowlist"
+  },
+  {
+   "id": "D3-Q19",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A company runs a Kafka connector v3 using snowflake.ingestion.method = SNOWPIPE_STREAMING and wants to upgrade to v4. Which statement is correct?",
+   "options": [
+    "The v3 configuration file can be reused unchanged.",
+    "v4 still supports SNOWPIPE file-based mode for low-cost loads.",
+    "v4 requires a dedicated user-managed warehouse for ingestion.",
+    "A new v4 configuration is required; snowflake.ingestion.method is removed because v4 uses only Snowpipe Streaming, and committed offsets can be migrated from classic channels."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: v4 needs a new config, rejects snowflake.ingestion.method (streaming only) and offers offset migration (best_effort) from classic channels. A – defaults differ (schematization, validation). B – file-based mode doesn't exist in v4. C – ingestion is serverless, billed per GB.",
+   "source": "https://docs.snowflake.com/en/user-guide/kafka-connector/migrate-v3-to-v4"
+  },
+  {
+   "id": "D3-Q20",
+   "objective": "3.2",
+   "type": "multi",
+   "q": "A team deploys CI/CD for Snowflake objects and dbt Projects on Snowflake from GitHub Actions. Which TWO statements are correct? (Select TWO).",
+   "options": [
+    "SnowSQL is required for snow dbt deploy.",
+    "dbt Cloud projects can be imported unchanged as DBT PROJECT objects.",
+    "Snowflake CLI (snow) is the recommended client; SnowSQL is a legacy client receiving no new features.",
+    "snow dbt deploy can deploy a dbt project as a DBT PROJECT object, and the pipeline can authenticate with OIDC workload identity.",
+    "PUT is only available in Snowsight worksheets."
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: Snowflake CLI is preferred for new work and supports dbt deploy/execute; CI/CD with OIDC is documented. A – snow dbt is a Snowflake CLI command. B – only dbt Core and dbt Fusion projects are supported. E – PUT runs from SnowSQL/CLI/drivers, not Snowsight worksheets.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-engineering/dbt-projects-on-snowflake"
+  },
+  {
+   "id": "D3-Q21",
+   "objective": "3.2",
+   "type": "single",
+   "q": "An Architect needs to bring ServiceNow incident data into Snowflake with minimal custom code. What is a requirement of the Snowflake Connector for ServiceNow V2?",
+   "options": [
+    "It runs on serverless compute only.",
+    "It must be deployed in Openflow BYOC.",
+    "It needs a user-managed virtual warehouse with AUTO_RESUME enabled; serverless compute isn't supported.",
+    "It requires the Spark connector."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the Native App connector requires a virtual warehouse with AUTO_RESUME; serverless isn't supported. A – the opposite. B – it's a Native App, not an Openflow BYOC deployment. D – no Spark needed.",
+   "source": "https://docs.snowflake.com/en/connectors/servicenow/about"
+  },
+  {
+   "id": "D3-Q22",
+   "objective": "3.2",
+   "type": "single",
+   "q": "Marketing wants event-level GA4 data (each hit with all parameters) in Snowflake. Which option is correct?",
+   "options": [
+    "Snowflake Connector for Google Analytics Aggregate Data, which reads the GA4 Data API reports.",
+    "Snowflake Connector for Google Analytics Raw Data, which reads the GA4 BigQuery export via the BigQuery Storage API.",
+    "Snowpipe auto-ingest on the GA4 web interface CSV exports.",
+    "Zero-copy integration with Google Analytics."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Raw Data connector replicates event-level data from the GA4 BigQuery export. A – Aggregate Data returns report-level aggregated metrics. C – manual CSV exports aren't event-level or automated. D – no zero-copy GA integration exists.",
+   "source": "https://docs.snowflake.com/en/connectors/google/gard/gard-connector-about"
+  },
+  {
+   "id": "D3-Q23",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A company uses SAP Business Data Cloud and wants to combine SAP data products with Snowflake data and publish results back to SAP, WITHOUT building ETL or duplicating data. What should the Architect recommend?",
+   "options": [
+    "SAP zero-copy integration (SAP Snowflake / BDC Connect for Snowflake) with bidirectional sharing",
+    "Openflow Salesforce Bulk API connector",
+    "Nightly COPY INTO from SAP extracts on S3",
+    "External functions calling SAP OData APIs"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: SAP zero-copy integration shares SAP data products into Snowflake and publishes Snowflake data back, with no copies. B – wrong source system. C – duplicates data via ETL. D – row-by-row API calls, not zero-copy, high overhead.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-integration/zero-copy/about-sap-snowflake"
+  },
+  {
+   "id": "D3-Q24",
+   "objective": "3.3",
+   "type": "single",
+   "q": "An Architect must keep a joined, aggregated sales summary (ORDERS join STORES, SUM by store and day) at most 10 minutes stale with the least orchestration code. Which object should be used?",
+   "options": [
+    "Dynamic table with TARGET_LAG = '10 minutes'",
+    "Materialized view",
+    "Secure view",
+    "Stream on ORDERS and a scheduled task with a MERGE"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: dynamic tables support joins and aggregations declaratively with a freshness target. B – MVs can't join tables. C – a view recomputes on every query (no persistence). D – works but needs more orchestration code than a DT.",
+   "source": "https://docs.snowflake.com/en/user-guide/dynamic-tables-refresh"
+  },
+  {
+   "id": "D3-Q25",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "Which TWO statements about materialized views are correct? (Select TWO).",
+   "options": [
+    "Materialized views support window functions if the window is partitioned.",
+    "Materialized views can be built on top of dynamic tables.",
+    "Queries on a materialized view return stale data until the next scheduled refresh.",
+    "A materialized view can query only a single table and can't include joins.",
+    "Materialized views are maintained by a background service using Snowflake-managed compute and require Enterprise Edition."
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct D and E: single table, Enterprise Edition, serverless background maintenance. A – window functions aren't allowed. B – MVs can't query dynamic tables. C – MVs are always current; stale portions are read from the base table.",
+   "source": "https://docs.snowflake.com/en/user-guide/views-materialized"
+  },
+  {
+   "id": "D3-Q26",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Orders contain a JSON array payload:items. Some orders have an empty array, but the report must still list every order. Which query is correct?",
+   "options": [
+    "SELECT o.id, f.value:sku FROM orders o, LATERAL FLATTEN(INPUT => o.payload:items) f",
+    "SELECT o.id, f.value:sku FROM orders o, LATERAL FLATTEN(INPUT => o.payload:items, RECURSIVE => TRUE) f",
+    "SELECT o.id, f.value:sku FROM orders o, LATERAL FLATTEN(INPUT => o.payload:items, OUTER => TRUE) f",
+    "SELECT o.id, o.payload:items[*]:sku FROM orders o"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: OUTER => TRUE produces a row (with NULLs) for empty/missing arrays. A – drops orders with empty arrays. B – RECURSIVE expands nested levels but still drops empty inputs. D – [*] wildcard path syntax isn't valid Snowflake path syntax for this purpose.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/flatten"
+  },
+  {
+   "id": "D3-Q27",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A trading analytics team must join each trade with the most recent quote at or before the trade time for the same symbol. Which construct should be used?",
+   "options": [
+    "LATERAL FLATTEN on the quotes table",
+    "INNER JOIN with t.trade_time = q.quote_time",
+    "ASOF JOIN quotes q MATCH_CONDITION (t.trade_time = q.quote_time)",
+    "ASOF JOIN quotes q MATCH_CONDITION (t.trade_time >= q.quote_time) ON t.symbol = q.symbol"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: ASOF JOIN returns, per left row, the closest right row satisfying the MATCH_CONDITION, with ON for equality on symbol. A – FLATTEN is for semi-structured data. B – exact equality misses most trades. C – '=' isn't allowed in MATCH_CONDITION.",
+   "source": "https://docs.snowflake.com/en/sql-reference/constructs/asof-join"
+  },
+  {
+   "id": "D3-Q28",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "IoT sensor readings arrive at irregular intervals. Analysts need a regular 1-minute series where temperature gaps are linearly interpolated and the last device status is carried forward. Which TWO functions/constructs should be used? (Select TWO).",
+   "options": [
+    "INTERPOLATE_LINEAR for temperature",
+    "PERCENTILE_CONT for status",
+    "TIME_SLICE alone, which fills missing minutes automatically",
+    "MATCH_RECOGNIZE for temperature",
+    "INTERPOLATE_FFILL for the device status"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct A and E: gap-filling window functions (used with RESAMPLE) – INTERPOLATE_LINEAR for numeric values, INTERPOLATE_FFILL to carry the last observed value. B – a percentile is an aggregate, not gap fill. C – TIME_SLICE buckets existing rows but doesn't create missing ones. D – pattern matching, not interpolation.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/interpolate_bfill"
+  },
+  {
+   "id": "D3-Q29",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "A support team loads 2 million new tickets daily and wants sentiment and extracted fields (product, issue type) stored in a table. Requirements: (1) minimize AI cost; (2) process tickets within 1 hour of arrival. Which TWO design choices should be made? (Select TWO).",
+   "options": [
+    "Create a dynamic table with REFRESH_MODE = FULL that runs AI_SENTIMENT on all tickets every hour.",
+    "Create a stream on the tickets table and a task that runs AI_SENTIMENT and AI_EXTRACT only on new rows.",
+    "Truncate/limit the input text to relevant fields before calling the AI functions to reduce tokens.",
+    "Use a 4X-Large warehouse to make AI functions process tokens faster.",
+    "Call AI_COMPLETE with the entire ticket history as context for each ticket."
+   ],
+   "answer": [
+    1,
+    2
+   ],
+   "explanation": "Correct B and C: AI functions bill per token, so process only new rows and send fewer tokens. A – FULL reprocesses all historic tickets every refresh. D – warehouse size doesn't speed AI functions (≤ MEDIUM recommended). E – multiplies input tokens.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql"
+  },
+  {
+   "id": "D3-Q30",
+   "objective": "3.3",
+   "type": "single",
+   "q": "An Architect schedules a dbt project nightly with a task: CREATE TASK t SCHEDULE = 'USING CRON 0 2 * * * UTC' AS EXECUTE DBT PROJECT db.sch.proj; The task fails to be created/run. What is the MOST likely cause?",
+   "options": [
+    "dbt projects can only be scheduled with Apache Airflow.",
+    "The task is serverless (no WAREHOUSE); tasks that run EXECUTE DBT PROJECT must use a user-managed warehouse.",
+    "EXECUTE DBT PROJECT requires a finalizer task.",
+    "The CRON expression must use the Snowflake account time zone only."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: serverless tasks can't run dbt project objects; specify WAREHOUSE. A – tasks are a native option. C – a finalizer is optional. D – any IANA time zone is allowed in CRON.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-engineering/dbt-projects-on-snowflake-limitations"
+  },
+  {
+   "id": "D3-Q31",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Analysts must be able to TRUNCATE a single staging table but must not receive any privileges on it. What should the Architect create?",
+   "options": [
+    "A caller's rights stored procedure that truncates the table",
+    "A secure view over the staging table",
+    "An owner's rights stored procedure owned by a role that can truncate the table, with USAGE granted to analysts",
+    "A secure UDF that runs TRUNCATE"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: owner's rights procedures execute with the owner's privileges, delegating a controlled action. A – caller's rights would need the analysts' own privileges. B – views can't truncate. D – UDFs can't run DDL/DML like TRUNCATE.",
+   "source": "https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-rights"
+  },
+  {
+   "id": "D3-Q32",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "A stream on BRONZE.ORDERS feeds a MERGE task. The task was suspended for 3 weeks and the stream is now stale. The table has DATA_RETENTION_TIME_IN_DAYS = 1 and default parameters. Which TWO statements are correct? (Select TWO).",
+   "options": [
+    "The stream became stale because its offset fell outside the extended retention period (MAX_DATA_EXTENSION_TIME_IN_DAYS default 14 days).",
+    "Running SELECT * FROM the stream will un-stale it.",
+    "The stream must be recreated, and missed changes must be reconciled from the source (e.g., full compare/backfill).",
+    "Stale streams automatically switch to append-only mode.",
+    "Increasing warehouse size would have prevented staleness."
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: with 1-day retention, Snowflake extends retention up to 14 days for the stream; after that it's stale and must be recreated, losing tracked changes. B – querying doesn't fix staleness. D – no such behavior. E – staleness depends on consumption timing, not compute size.",
+   "source": "https://docs.snowflake.com/en/user-guide/streams-intro"
+  },
+  {
+   "id": "D3-Q33",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Files land every few minutes and a MERGE must run as soon as new rows appear in a stream, without paying for a warehouse when there's no data and without a fixed schedule. Which configuration is BEST?",
+   "options": [
+    "A task with SCHEDULE = '1 MINUTE' on a user-managed warehouse with AUTO_SUSPEND = 600",
+    "A serverless triggered task: WHEN SYSTEM$STREAM_HAS_DATA('s') with TARGET_COMPLETION_INTERVAL and no SCHEDULE",
+    "A materialized view on the stream",
+    "A dynamic table with TARGET_LAG = '1 second'"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: triggered tasks run when the stream has data (min 30 s default interval), serverless avoids idle warehouse costs; serverless triggered tasks require TARGET_COMPLETION_INTERVAL. A – polls and keeps a warehouse running. C – MVs can't be built on streams. D – the minimum target lag is 60 seconds.",
+   "source": "https://docs.snowflake.com/en/user-guide/tasks-triggered"
+  },
+  {
+   "id": "D3-Q34",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "A nightly task graph of 25 tasks loads a warehouse. Requirements: (1) the operations team must always receive one email with the run status, even if a task fails; (2) the email must go to Teams and to an email distribution list in the same call. Which TWO components should be used? (Select TWO).",
+   "options": [
+    "A child task of the last task in the graph",
+    "A finalizer task (FINALIZE = root_task)",
+    "SYSTEM$STREAM_HAS_DATA in the root task",
+    "SYSTEM$SEND_SNOWFLAKE_NOTIFICATION with an array of a webhook integration and an email integration config",
+    "An external function that calls the Teams API"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: the finalizer runs after all tasks complete or fail; SYSTEM$SEND_SNOWFLAKE_NOTIFICATION sends to multiple integrations (webhook + email) in one call. A – a child task doesn't run when a predecessor fails. C – unrelated to notification. E – unnecessary complexity (API integration + proxy) when webhook integrations exist.",
+   "source": "https://docs.snowflake.com/en/user-guide/tasks-graphs"
+  },
+  {
+   "id": "D3-Q35",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A Python procedure must call a vendor's REST API with an API key to ingest data daily. Which approach is recommended?",
+   "options": [
+    "A network rule (MODE = EGRESS), a secret, and an external access integration referenced by the procedure",
+    "An external function with an API integration and AWS API Gateway proxy",
+    "A storage integration with the vendor's URL",
+    "A notification integration of TYPE = WEBHOOK used to pull data"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: external network access lets UDF/procedure handler code reach allowed hosts with stored secrets. B – external functions need a proxy service and are a legacy approach for this. C – storage integrations are for cloud storage stages. D – webhooks send notifications outbound, they don't pull data.",
+   "source": "https://docs.snowflake.com/en/developer-guide/external-network-access/external-network-access-overview"
+  },
+  {
+   "id": "D3-Q36",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A data science team scores 500 million rows with a scikit-learn model in a Python UDF. Performance is poor because the model is invoked row by row. What should the Architect change?",
+   "options": [
+    "Convert the function to a secure UDF.",
+    "Convert the UDF to an external function.",
+    "Use a JavaScript UDF instead.",
+    "Use a vectorized Python UDF that receives pandas DataFrame batches."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: vectorized Python UDFs process batches as pandas DataFrames, greatly improving ML scoring throughput. A – secure only hides the definition and can reduce optimization. B – adds network round trips. C – JavaScript can't run scikit-learn.",
+   "source": "https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-batch"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D3-F01",
+   "objective": "3.1",
+   "front": "Snowpipe vs COPY load metadata retention",
+   "back": "Snowpipe: 14 days (on the pipe). Bulk COPY: 64 days (on the table). After expiry a same-named file can load again → duplicates."
+  },
+  {
+   "id": "D3-F02",
+   "objective": "3.1",
+   "front": "Snowpipe billing model (current docs)",
+   "back": "Fixed credits per GB loaded (text by uncompressed size, Parquet/Avro/ORC by stored size). No warehouse, no per-file fee."
+  },
+  {
+   "id": "D3-F03",
+   "objective": "3.1",
+   "front": "Snowpipe default ON_ERROR vs COPY default",
+   "back": "Snowpipe: SKIP_FILE. COPY INTO <table>: ABORT_STATEMENT."
+  },
+  {
+   "id": "D3-F04",
+   "objective": "3.1",
+   "front": "Snowpipe auto-ingest vs REST API",
+   "back": "AUTO_INGEST = TRUE: cloud event notifications (S3→SQS, GCS Pub/Sub, Azure Event Grid via notification integration). FALSE (default): app calls insertFiles REST endpoint with file names."
+  },
+  {
+   "id": "D3-F05",
+   "objective": "3.1",
+   "front": "Snowpipe ordering guarantee?",
+   "back": "None. Snowpipe generally loads older files first but doesn't guarantee order or latency."
+  },
+  {
+   "id": "D3-F06",
+   "objective": "3.1",
+   "front": "Snowpipe Streaming high-performance: billing, latency, throughput",
+   "back": "Credits per uncompressed GB ingested; as low as ~5 s ingest-to-query; up to 20 GB/s per table; uses PIPE objects (default pipe available)."
+  },
+  {
+   "id": "D3-F07",
+   "objective": "3.1",
+   "front": "Elastic vs Named channels (Snowpipe Streaming HP)",
+   "back": "Elastic: at-least-once, no ordering, no producer coordination (default choice). Named: ordered, exactly-once per channel via offset tokens (Kafka partitions, CDC)."
+  },
+  {
+   "id": "D3-F08",
+   "objective": "3.1",
+   "front": "Classic Snowpipe Streaming + Iceberg",
+   "back": "Only Snowflake-managed Iceberg v2; SDK ≥ 3.0.0; ENABLE_ICEBERG_STREAMING=true in profile.json; default MAX_CLIENT_LAG 30 s. v3 tables need high-performance architecture."
+  },
+  {
+   "id": "D3-F09",
+   "objective": "3.1",
+   "front": "Managed vs externally managed Iceberg: who maintains, replication, streams",
+   "back": "Managed (CATALOG='SNOWFLAKE'): Snowflake writes + compaction, clustering, replication, readable by external engines via Horizon Catalog. External: no maintenance, no replication, no cloning, insert-only streams."
+  },
+  {
+   "id": "D3-F10",
+   "objective": "3.1",
+   "front": "External table key facts",
+   "back": "Read-only, columns over VALUE + METADATA$FILENAME, PARTITION BY for pruning, AUTO_REFRESH via notifications, insert-only streams, MVs allowed on them."
+  },
+  {
+   "id": "D3-F11",
+   "objective": "3.1",
+   "front": "Dynamic table REFRESH_MODE values and ALTER",
+   "back": "AUTO (default, resolves once at creation to ADAPTIVE/FULL, or CUSTOM_INCREMENTAL), INCREMENTAL, ADAPTIVE, FULL, CUSTOM_INCREMENTAL. Can't ALTER – use CREATE OR REPLACE / CREATE OR ALTER."
+  },
+  {
+   "id": "D3-F12",
+   "objective": "3.1",
+   "front": "Dynamic table TARGET_LAG rules",
+   "back": "Duration (min 60 s) or DOWNSTREAM (refresh only when dependents need it). Downstream lag ≥ upstream lag."
+  },
+  {
+   "id": "D3-F13",
+   "objective": "3.1",
+   "front": "FROZEN WHERE / BACKFILL FROM",
+   "back": "FROZEN WHERE (legacy IMMUTABLE WHERE) = region never recomputed. BACKFILL FROM <table> seeds frozen/initial data from an existing table (migration without recomputing history)."
+  },
+  {
+   "id": "D3-F14",
+   "objective": "3.3",
+   "front": "Custom incremental dynamic table",
+   "back": "REFRESH_MODE = CUSTOM_INCREMENTAL + REFRESH USING (MERGE INTO SELF | INSERT INTO SELF | INSERT OVERWRITE INTO SELF … DELETING WHERE); explicit column list; one DML; CHANGES() needs change tracking."
+  },
+  {
+   "id": "D3-F15",
+   "objective": "3.1",
+   "front": "Hybrid table limits",
+   "back": "PK required; 2 TB per DB; ~16k ops/s per DB; no streams, DTs, MVs, Snowpipe/Streaming, clustering, sharing, replication, Fail-safe, UNDROP; COPY only ON_ERROR=ABORT_STATEMENT."
+  },
+  {
+   "id": "D3-F16",
+   "objective": "3.1",
+   "front": "Interactive tables & warehouses",
+   "back": "CREATE INTERACTIVE TABLE … CLUSTER BY (required) [TARGET_LAG ≥ 60 s]; no UPDATE/DELETE (only INSERT OVERWRITE). Interactive WH: 5 s query timeout → fallback WH, min auto-suspend & billing 1 h."
+  },
+  {
+   "id": "D3-F17",
+   "objective": "3.1",
+   "front": "Openflow deployment options",
+   "back": "Snowflake deployment (SPCS; cost = uptime + compute) or BYOC (data plane in customer cloud, Snowflake control plane). Built on Apache NiFi; runtimes isolate teams."
+  },
+  {
+   "id": "D3-F18",
+   "objective": "3.1",
+   "front": "Openflow Connector for Oracle",
+   "back": "GA 27 Feb 2026; CDC near real-time or scheduled via XStream; bring-your-own Oracle license with XStream entitlement, no extra Snowflake licence fee."
+  },
+  {
+   "id": "D3-F19",
+   "objective": "3.1",
+   "front": "Schema evolution requirements",
+   "back": "ENABLE_SCHEMA_EVOLUTION = TRUE, COPY/Snowpipe with MATCH_BY_COLUMN_NAME, role with EVOLVE SCHEMA or OWNERSHIP (pipe owner for Snowpipe); CSV: ERROR_ON_COLUMN_COUNT_MISMATCH = FALSE."
+  },
+  {
+   "id": "D3-F20",
+   "objective": "3.1",
+   "front": "What schema evolution does / doesn't do",
+   "back": "Adds new columns (max 100 per COPY by default), drops NOT NULL on missing columns. Doesn't change types, doesn't work with INSERT or inside tasks."
+  },
+  {
+   "id": "D3-F21",
+   "objective": "3.1",
+   "front": "INFER_SCHEMA + USING TEMPLATE",
+   "back": "CREATE TABLE t USING TEMPLATE (SELECT ARRAY_AGG(OBJECT_CONSTRUCT(*)) FROM TABLE(INFER_SCHEMA(LOCATION=>'@stage', FILE_FORMAT=>'ff'))). Parquet/Avro/ORC/JSON/CSV (CSV needs PARSE_HEADER)."
+  },
+  {
+   "id": "D3-F22",
+   "objective": "3.1",
+   "front": "Storage lifecycle policy tiers",
+   "back": "Expire (delete) or archive: COOL (min 90 days, fast retrieval) or COLD (min 180 days, ~1/4 of COOL cost, retrieval up to 48 h, AWS/GCP). Archived rows not queryable; restore with CREATE TABLE … FROM ARCHIVE OF."
+  },
+  {
+   "id": "D3-F23",
+   "objective": "3.1",
+   "front": "COPY INTO <location> formats and sizes",
+   "back": "CSV, JSON (VARIANT only), Parquet. MAX_FILE_SIZE default 16 MB, max 5 GB. SINGLE=TRUE one file. PARTITION BY forces INCLUDE_QUERY_ID=TRUE, no OVERWRITE."
+  },
+  {
+   "id": "D3-F24",
+   "objective": "3.1",
+   "front": "Unload exfiltration controls",
+   "back": "PREVENT_UNLOAD_TO_INLINE_URL, PREVENT_UNLOAD_TO_INTERNAL_STAGES; use storage integrations + named stages."
+  },
+  {
+   "id": "D3-F25",
+   "objective": "3.1",
+   "front": "Data metric functions (DMFs)",
+   "back": "System (NULL_COUNT, DUPLICATE_COUNT, ROW_COUNT, FRESHNESS…) or custom; schedule incl. TRIGGER_ON_CHANGES; expectations → violations; Enterprise; serverless billing; 50k associations/account."
+  },
+  {
+   "id": "D3-F26",
+   "objective": "3.2",
+   "front": "Kafka connector v4 vs v3",
+   "back": "v4: Snowpipe Streaming HP only, exactly-once & ordered, per-GB pricing, error tables/DLQ, snowflake.ingestion.method removed, new config needed. v3: SNOWPIPE (files) or SNOWPIPE_STREAMING (classic), deprecation planned."
+  },
+  {
+   "id": "D3-F27",
+   "objective": "3.2",
+   "front": "SYSTEM$ALLOWLIST",
+   "back": "Returns host:port list (SNOWFLAKE_DEPLOYMENT, STAGE, OCSP_CACHE, SNOWSQL_REPO…) for firewall allowlists; validate with SnowCD. PrivateLink variant: SYSTEM$ALLOWLIST_PRIVATELINK."
+  },
+  {
+   "id": "D3-F28",
+   "objective": "3.2",
+   "front": "SnowSQL vs Snowflake CLI",
+   "back": "SnowSQL = legacy (no new features, 1.5.x supported to Apr 2028). Snowflake CLI (snow) = preferred: SQL, dbt deploy/execute, Streamlit, Native Apps, Git, CI/CD."
+  },
+  {
+   "id": "D3-F29",
+   "objective": "3.2",
+   "front": "Spark connector vs Snowpark Connect",
+   "back": "Spark connector: your Spark cluster ↔ Snowflake with pushdown. Snowpark Connect: run PySpark/Spark SQL/Scala/Java on Snowflake warehouses via Spark Connect – no cluster."
+  },
+  {
+   "id": "D3-F30",
+   "objective": "3.2",
+   "front": "ServiceNow connector V2 compute",
+   "back": "Native App; needs user-managed warehouse with AUTO_RESUME; serverless not supported."
+  },
+  {
+   "id": "D3-F31",
+   "objective": "3.2",
+   "front": "GA connectors: Raw vs Aggregate",
+   "back": "Raw Data: GA4 BigQuery export via BigQuery Storage API (event-level). Aggregate Data: GA4 Data API v1 report metrics."
+  },
+  {
+   "id": "D3-F32",
+   "objective": "3.3",
+   "front": "Materialized view restrictions",
+   "back": "Single table, no joins, no window functions, HAVING, ORDER BY, LIMIT, UDFs, nondeterministic functions; can't query DT/hybrid/views; Enterprise; serverless maintenance; always current."
+  },
+  {
+   "id": "D3-F33",
+   "objective": "3.3",
+   "front": "Stream types and supported objects",
+   "back": "Standard (tables, views, DTs, managed Iceberg, directory tables); Append-only (inserts); Insert-only (external tables, externally managed Iceberg, Delta Direct)."
+  },
+  {
+   "id": "D3-F34",
+   "objective": "3.3",
+   "front": "Stream staleness",
+   "back": "Stale when offset falls outside retention; Snowflake extends up to MAX_DATA_EXTENSION_TIME_IN_DAYS (default 14). SYSTEM$STREAM_HAS_DATA on an empty stream prevents staleness. Stale → recreate."
+  },
+  {
+   "id": "D3-F35",
+   "objective": "3.3",
+   "front": "Triggered task rules",
+   "back": "WHEN SYSTEM$STREAM_HAS_DATA without SCHEDULE; min interval 30 s default (10 s with USER_TASK_MINIMUM_TRIGGER_INTERVAL_IN_SECONDS); serverless triggered tasks need TARGET_COMPLETION_INTERVAL."
+  },
+  {
+   "id": "D3-F36",
+   "objective": "3.3",
+   "front": "Task graph limits & finalizer",
+   "back": "Max 1000 tasks, 100 parents/100 children per task, same owner + same schema. Finalizer (FINALIZE = root) runs after all tasks complete or fail; one per root, no children."
+  },
+  {
+   "id": "D3-F37",
+   "objective": "3.3",
+   "front": "dbt Projects on Snowflake key limits",
+   "back": "dbt Core/Fusion only; profiles.yml required; serverless tasks can't run EXECUTE DBT PROJECT (user warehouse); call from caller's rights procs; ≤100k files; cost = warehouse only."
+  },
+  {
+   "id": "D3-F38",
+   "objective": "3.3",
+   "front": "External functions vs external network access",
+   "back": "External function: API integration + cloud proxy (API Gateway). External access: NETWORK RULE (EGRESS) + SECRET + EXTERNAL ACCESS INTEGRATION used directly by Python/Java/Scala UDFs/procs – preferred."
+  }
+ ]
+}

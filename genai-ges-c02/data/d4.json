@@ -1,0 +1,725 @@
+{
+ "domain": "D4",
+ "title": "Document Processing",
+ "weight": 15,
+ "questions": [
+  {
+   "id": "D4-Q01",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A data engineer calls AI_PARSE_DOCUMENT(TO_FILE('@docs', 'contract.pdf')) without an options argument. What does the function return?",
+   "options": [
+    "Plain extracted text, because OCR is the default mode",
+    "Markdown text with tables preserved, because LAYOUT is the default mode",
+    "An error, because the mode option is required",
+    "A VARIANT object with a pages array, because page_split defaults to TRUE"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: the default mode is 'OCR' – it returns text only, without preserving the layout, as a JSON string with content and metadata.pageCount. LAYOUT (Markdown with tables) must be enabled explicitly. page_split defaults to FALSE and the output is a string, not a VARIANT. Options are optional, so no error occurs.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_parse_document"
+  },
+  {
+   "id": "D4-Q02",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A team is building a RAG chatbot over financial reports that contain many tables and section headings. They want to chunk the text by headings before indexing it in Cortex Search. Which AI_PARSE_DOCUMENT configuration is most appropriate?",
+   "options": [
+    "{'mode': 'OCR', 'extract_images': TRUE}",
+    "{'mode': 'LAYOUT'}",
+    "{'mode': 'OCR'}",
+    "{'mode': 'TEXT', 'page_split': FALSE}"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: LAYOUT returns Markdown with headings and tables, which can be split with SPLIT_TEXT_MARKDOWN_HEADER or SPLIT_TEXT_RECURSIVE_CHARACTER with format 'markdown'. OCR does not preserve structure. extract_images works only with LAYOUT, not with OCR. Mode 'TEXT' does not exist (valid modes are OCR, LAYOUT and AGENTIC).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/parse-document"
+  },
+  {
+   "id": "D4-Q03",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "Which statements about the page_split option of AI_PARSE_DOCUMENT are true? (Select 2)",
+   "options": [
+    "It is supported only for PDF, PPTX and DOCX files",
+    "Each element of the pages array contains a 1-based page number taken from the printed page footer",
+    "It changes the billing model from per-page to per-token",
+    "Each element of the pages array contains a zero-based index that reflects the position in the original document",
+    "It is supported for all file types, including PNG and TXT"
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct: page_split supports only PDF, PPTX and DOCX (other formats return an error), and pages[].index is the 0-based position in the original document. Printed page numbers are ignored. PNG/TXT do not support page_split. AI_PARSE_DOCUMENT billing stays per page.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_parse_document"
+  },
+  {
+   "id": "D4-Q04",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A 10-page contract must be parsed, but only the first and the last page are needed. Which call processes (and bills) only those two pages?",
+   "options": [
+    "AI_PARSE_DOCUMENT(TO_FILE('@s','c.pdf'), {'mode':'LAYOUT','page_split':TRUE}) and then filter pages[0] and pages[9] in SQL",
+    "AI_PARSE_DOCUMENT(FL_FILTER_PAGES(TO_FILE('@s','c.pdf'), [{'start': 1, 'end': 1}, {'start': 10, 'end': 10}]))",
+    "AI_PARSE_DOCUMENT(FL_FILTER_PAGES(TO_FILE('@s','c.pdf'), [{'end': 1}, {'start': -1}]), {'mode':'LAYOUT','page_split':TRUE})",
+    "AI_PARSE_DOCUMENT(TO_FILE('@s','c.pdf'), {'mode':'LAYOUT','page_limit':2})"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: FL_FILTER_PAGES with [{'end': 1}, {'start': -1}] selects indexes 0 and 9 (end is exclusive, a negative start counts from the end) and processes/bills only those. The page_limit option does not exist. A range where start == end is empty and is rejected (and indexes are 0-based). Filtering afterwards in SQL processes and bills all 10 pages.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/fl_filter_pages"
+  },
+  {
+   "id": "D4-Q05",
+   "objective": "4.1",
+   "type": "single",
+   "q": "An analyst wants to extract embedded images from a PDF as base64 so they can be passed to another AI function. Which options object is valid?",
+   "options": [
+    "{'mode': 'OCR', 'extract_images': TRUE}",
+    "{'mode': 'AGENTIC', 'extract_images': TRUE}",
+    "{'extract_images': TRUE} with no mode, because image extraction ignores the mode",
+    "{'mode': 'LAYOUT', 'extract_images': TRUE}"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: LAYOUT + extract_images: TRUE – returns an images[] array with image_base64 (max 50 images, no extra charge). Image extraction requires LAYOUT; without a mode, the default would be OCR. In AGENTIC mode extract_images is explicitly unsupported and returns an error.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/parse-document"
+  },
+  {
+   "id": "D4-Q06",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A pipeline runs AI_PARSE_DOCUMENT over 5,000 files. Some rows come back NULL and the engineers cannot see why. What is the simplest way to get the error message for each failing document?",
+   "options": [
+    "Pass TRUE as the third argument (return_error_details) and read the error field",
+    "Read the errorInformation field from the NULL result",
+    "Set the session parameter CORTEX_ERROR_MODE = 'VERBOSE'",
+    "Wrap the call in TRY_CAST"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: with return_error_details = TRUE the function returns an OBJECT {value, error, metadata}, and error holds a VARCHAR message. Without it, the function returns NULL on error and the query continues. TRY_CAST adds nothing. errorInformation was a field of the legacy PARSE_DOCUMENT; you cannot read anything from a NULL. The CORTEX_ERROR_MODE parameter does not exist.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_parse_document"
+  },
+  {
+   "id": "D4-Q07",
+   "objective": "4.1",
+   "type": "single",
+   "q": "Which use case is the best fit for AI_EXTRACT rather than AI_PARSE_DOCUMENT?",
+   "options": [
+    "Detecting the page orientation of scanned documents",
+    "Populating an INVOICES table with invoice number, due date, total and the line-item table from scanned PDFs",
+    "Converting slide decks into Markdown for summarization",
+    "Indexing the full text of 10,000 manuals in Cortex Search"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: AI_EXTRACT is designed for structured extraction of specific fields, lists and tables based on questions or a schema. Full text for Cortex Search and conversion to Markdown are AI_PARSE_DOCUMENT tasks. AI_PARSE_DOCUMENT detects page orientation automatically; it is not a separate task.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-documents"
+  },
+  {
+   "id": "D4-Q08",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "Which responseFormat values are valid for entity extraction with AI_EXTRACT? (Select 3)",
+   "options": [
+    "{'schema': {'type': 'object', 'properties': {'total': {'description': 'Total amount', 'type': 'number'}}}}",
+    "{'schema': {...}, 'name': 'What is the employee last name?'}",
+    "{'name': 'What is the employee last name?', 'city': 'Where does the employee live?'}",
+    "['What is the employee last name?', 'Where does the employee live?']",
+    "[['name', 'What is the employee last name?'], ['city', 'Where does the employee live?']]"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explanation": "Correct: an object label→question, an array of questions and an array of [label, question] pairs are supported shapes (the fourth is a JSON schema with type 'string'). A schema with type 'number' is invalid, because string is the only supported scalar type. A JSON schema cannot be combined with other keys: when the schema key is present, all questions must be in it.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q09",
+   "objective": "4.1",
+   "type": "single",
+   "q": "An engineer must extract a three-column line-item table (description, quantity, amount) from invoices using AI_EXTRACT. Which JSON schema shape is correct for the table property?",
+   "options": [
+    "{'type': 'table', 'columns': ['description','quantity','amount']}",
+    "{'type': 'object', 'properties': {'description': {'type':'string'}, 'quantity': {'type':'string'}, 'amount': {'type':'string'}}}",
+    "{'type': 'object', 'column_ordering': ['description','quantity','amount'], 'properties': {'description': {'type':'array'}, 'quantity': {'type':'array'}, 'amount': {'type':'array'}}}",
+    "{'type': 'array', 'items': {'type': 'object'}}"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: a table = a sub-object with 'type': 'object', column_ordering (case-sensitive, in document order) and one array property per column. The output is an object of column arrays. Neither an array of objects nor a 'table' type is supported by the schema. An object with string properties would return single values only, not rows.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q10",
+   "objective": "4.1",
+   "type": "single",
+   "q": "A single AI_EXTRACT call already contains 4 table extraction questions. What is the maximum number of additional entity questions that can be included in the same call?",
+   "options": [
+    "96",
+    "10",
+    "100",
+    "60"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct, 60: the limit is 100 entity questions per call and one table question counts as 10 entity questions. 4 tables = 40, leaving 60 (exactly the example from the docs). 96 would apply if a table weighed 1. 10 is the limit for tables alone. 100 ignores the table weighting.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q11",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "Which statements about the AI_EXTRACT output and optional arguments are correct? (Select 2)",
+   "options": [
+    "Requesting citations doubles the token cost of the call",
+    "The result is a JSON object with error and response fields",
+    "scores => TRUE returns a separate confidence score for every cell of an extracted table",
+    "citation => TRUE requires cross-region inference to be enabled",
+    "scores and citation can be passed positionally as the third and fourth arguments"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct: the result has error and response fields (and optionally scoring and citations); citations (Preview) require cross-region inference. For tables and lists there is only one aggregated score, not one per cell. scores and citation are supported only in named-argument syntax. Neither citations nor scores cost anything extra.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q12",
+   "objective": "4.1",
+   "type": "multi",
+   "q": "According to Snowflake's guidance, which practices improve AI_EXTRACT accuracy? (Select 3)",
+   "options": [
+    "Combine several values in one question to reduce the number of questions",
+    "Ask for one value per question",
+    "For tables, use the exact column names from the document and list them in document order",
+    "Rely on the model to infer domain-specific intent from short labels such as 'col1'",
+    "Be specific when several similar values exist, e.g. 'What is the payment due date?' instead of 'What is the date?'"
+   ],
+   "answer": [
+    1,
+    2,
+    4
+   ],
+   "explanation": "Correct: one value per question, specificity, and for tables exact column names in document order (with a description to tell tables apart). The docs explicitly advise against combining several values in one question. The docs also advise not to expect the model to infer intent or domain knowledge, and to use meaningful names instead of col1.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/document-extraction"
+  },
+  {
+   "id": "D4-Q13",
+   "objective": "4.2",
+   "type": "single",
+   "q": "A Snowflake administrator creates an internal stage for PDFs that will be shared with an external BI tool through GET_PRESIGNED_URL. Users report that downloaded files are corrupted and unreadable. What is the cause and fix?",
+   "options": [
+    "The stage uses the default client-side encryption; recreate it with ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') and copy the files",
+    "The files were uploaded with AUTO_COMPRESS = FALSE; re-upload them compressed",
+    "The stage lacks a directory table; run ALTER STAGE ... SET DIRECTORY = (ENABLE = TRUE)",
+    "The URL expiration is too short; increase expiration_time to 604800"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: an internal stage defaults to client-side encryption (SNOWFLAKE_FULL), so files are not readable via pre-signed/scoped URLs. Only a new stage with SNOWFLAKE_SSE helps, because the encryption type cannot be changed after creation. A directory table has nothing to do with readability. An expired URL causes an access error, not a corrupted file. AUTO_COMPRESS = FALSE is actually correct.",
+   "source": "https://docs.snowflake.com/en/user-guide/unstructured-intro"
+  },
+  {
+   "id": "D4-Q14",
+   "objective": "4.2",
+   "type": "single",
+   "q": "What is the default and maximum expiration_time of GET_PRESIGNED_URL for a typical internal stage?",
+   "options": [
+    "No expiration unless the file is deleted",
+    "Default 3600 seconds, maximum 604800 seconds (7 days)",
+    "Default 600 seconds, maximum 3600 seconds",
+    "Default 86400 seconds, maximum 86400 seconds"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: default 3,600 s (60 min), max 604,800 s (7 days). A max of 3,600 s applies only to stages with AWS_ROLE and to OneLake. 24 h is the validity of a scoped URL (BUILD_SCOPED_FILE_URL). A non-expiring URL is the stage file URL (BUILD_STAGE_FILE_URL).",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/get_presigned_url"
+  },
+  {
+   "id": "D4-Q15",
+   "objective": "4.2",
+   "type": "multi",
+   "q": "A developer stores document references in a table column of type FILE. Which statements are true? (Select 2)",
+   "options": [
+    "TO_FILE('@mystage/', 'doc.pdf') is the recommended form for nested paths",
+    "FILE columns can be used in ORDER BY and as a clustering key",
+    "TO_FILE('@stage', 'path') can be used inside INSERT INTO ... VALUES",
+    "If the underlying file is replaced, the stored FILE value is not updated automatically",
+    "A FILE value is a reference to a staged file, not a copy of the file content"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct: FILE stores only a reference and metadata, and it is not updated when the file changes or is deleted (you must call TO_FILE again). TO_FILE cannot be used in INSERT ... VALUES; it must be INSERT ... SELECT. FILE cannot be used in ORDER BY, GROUP BY or CLUSTER BY. A trailing slash in the stage name creates a double slash and a 'file not found' error.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/to_file"
+  },
+  {
+   "id": "D4-Q16",
+   "objective": "4.2",
+   "type": "multi",
+   "q": "Which statements about the Document Processing Playground are correct? (Select 3)",
+   "options": [
+    "The Markdown tab shows AI_PARSE_DOCUMENT LAYOUT output and the Text tab shows OCR output",
+    "It trains a Document AI model build that is invoked with !PREDICT",
+    "The user's role needs the SNOWFLAKE.CORTEX_USER database role",
+    "It is opened from AI & ML > AI Studio in Snowsight",
+    "It supports uploading up to 1,000 documents of up to 2 GB each"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explanation": "Correct: the Playground lives in AI & ML > AI Studio, requires CORTEX_USER, and the Markdown (LAYOUT) and Text (OCR) tabs show AI_PARSE_DOCUMENT output; it can also generate SQL/Python snippets. The limit is 10 documents and 50 MB per local upload. It trains nothing: it is a UI on top of AI_EXTRACT and AI_PARSE_DOCUMENT; Document AI with !PREDICT is decommissioned.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/document-processing-playground"
+  },
+  {
+   "id": "D4-Q17",
+   "objective": "4.2",
+   "type": "single",
+   "q": "A customer wants to parse Czech-language PDF contracts into full text with AI_PARSE_DOCUMENT and receives the error 'Document contains language that is not supported.' Which alternative from the document processing family officially supports Czech?",
+   "options": [
+    "AI_PARSE_DOCUMENT with page_split TRUE",
+    "Legacy SNOWFLAKE.CORTEX.PARSE_DOCUMENT",
+    "AI_EXTRACT, which lists Czech among its supported languages",
+    "AI_PARSE_DOCUMENT with mode 'LAYOUT' instead of 'OCR'"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: the AI_EXTRACT language list (29) includes Czech. AI_PARSE_DOCUMENT is trained on 15 languages in both OCR and LAYOUT mode and Czech is not among them, so neither changing the mode nor page_split helps. The legacy PARSE_DOCUMENT is a predecessor with the same or narrower capabilities.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q18",
+   "objective": "4.2",
+   "type": "single",
+   "q": "What are the maximum file size and page count for a single document processed by AI_PARSE_DOCUMENT?",
+   "options": [
+    "1 GB and 500 pages",
+    "100 MB and 1,000 pages",
+    "50 MB and 125 pages",
+    "100 MB and 2,000 pages"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: the current docs state 100 MB and 2,000 pages (error 'Maximum number of 2000 pages exceeded'). 1,000 and 125 pages are AI_EXTRACT limits (with / without cross-region inference). 50 MB is the Playground local upload limit. 1 GB / 500 is not a documented limit.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/parse-document"
+  },
+  {
+   "id": "D4-Q19",
+   "objective": "4.3",
+   "type": "single",
+   "q": "An engineer must automatically process every new PDF that lands in an internal stage with AI_EXTRACT and insert the results into a table, without running the warehouse when there are no new files. Which design is correct?",
+   "options": [
+    "Enable a directory table on the stage, create a stream ON STAGE, and create a task with WHEN SYSTEM$STREAM_HAS_DATA('<stream>') that inserts AI_EXTRACT results from the stream where METADATA$ACTION = 'INSERT'",
+    "Create a materialized view over DIRECTORY(@stage) that calls AI_EXTRACT",
+    "Create a stream on the target table and a task scheduled every minute without a WHEN clause",
+    "Create a Snowpipe with COPY INTO that calls AI_EXTRACT in the transformation"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: directory table, CREATE STREAM ... ON STAGE and a task with WHEN SYSTEM$STREAM_HAS_DATA is the pattern from the docs. When the stream has no data, the task is skipped and the warehouse does not run. A stream on the target table does not track new files, and a task without WHEN runs needlessly. COPY INTO is not meant for PDFs and AI_EXTRACT. A materialized view supports neither AI functions nor DIRECTORY().",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-dirtables-pipeline"
+  },
+  {
+   "id": "D4-Q20",
+   "objective": "4.3",
+   "type": "multi",
+   "q": "Files were uploaded with PUT to an internal stage that has DIRECTORY = (ENABLE = TRUE) but no AUTO_REFRESH. The stream on the stage shows no rows and the task never runs. Which actions are needed? (Select 2)",
+   "options": [
+    "Run ALTER STAGE <stage> REFRESH to update the directory table metadata",
+    "Change the stage encryption to SNOWFLAKE_FULL",
+    "Grant the CORTEX_EMBED_USER role to the task owner",
+    "Recreate the stream with APPEND_ONLY = FALSE on the target table",
+    "Make sure the task was resumed with ALTER TASK <task> RESUME, because tasks are created suspended"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct: without AUTO_REFRESH the directory table is updated only after ALTER STAGE ... REFRESH, so the stream sees nothing. A newly created task is SUSPENDED until RESUME runs. SNOWFLAKE_FULL is client-side encryption and is a step backwards for AI functions and URLs. A stream on the target table is the wrong object. CORTEX_EMBED_USER has nothing to do with AI_EXTRACT (CORTEX_USER is what is needed).",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-stage"
+  },
+  {
+   "id": "D4-Q21",
+   "objective": "4.3",
+   "type": "single",
+   "q": "A team builds a RAG pipeline over product manuals. Which sequence of Snowflake features is the recommended pattern?",
+   "options": [
+    "AI_PARSE_DOCUMENT (OCR) -> AI_SUMMARIZE_AGG -> Cortex Analyst",
+    "AI_PARSE_DOCUMENT (LAYOUT) -> SPLIT_TEXT_RECURSIVE_CHARACTER or SPLIT_TEXT_MARKDOWN_HEADER -> CREATE CORTEX SEARCH SERVICE on the chunk column -> AI_COMPLETE with retrieved chunks",
+    "AI_EXTRACT -> AI_EMBED -> VECTOR_L2_DISTANCE in a UDF",
+    "GET_PRESIGNED_URL -> AI_COMPLETE with the URL in the prompt"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: the docs describe parsing, chunking, indexing in Cortex Search (the service handles embedding and refresh) and generation via AI_COMPLETE. AI_EXTRACT pulls only specific fields, not full text for RAG. A URL in the prompt does not load the document. Cortex Analyst is for text-to-SQL over structured data, not for RAG over documents.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-documents"
+  },
+  {
+   "id": "D4-Q22",
+   "objective": "4.4",
+   "type": "multi",
+   "q": "Which statements about the cost of Snowflake document processing functions are correct? (Select 3)",
+   "options": [
+    "Using an X-LARGE warehouse significantly speeds up AI_PARSE_DOCUMENT",
+    "AI_PARSE_DOCUMENT is billed per page processed",
+    "AI_EXTRACT counts each page of a PDF as 970 tokens, plus input prompt and output tokens",
+    "For AI_PARSE_DOCUMENT, each 3,000 characters of an HTML or TXT file counts as one page",
+    "Setting extract_images to TRUE doubles the per-page price"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explanation": "Correct: parse is billed per page (HTML/TXT per 3,000 characters, an image = 1 page) and AI_EXTRACT counts 970 tokens per page plus input and output tokens. Snowflake recommends a warehouse no larger than MEDIUM, because more compute does not increase performance. extract_images carries no extra charge.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/parse-document"
+  },
+  {
+   "id": "D4-Q23",
+   "objective": "4.4",
+   "type": "single",
+   "q": "An AI_EXTRACT batch over 2,000 PDFs fails entirely because one file is corrupted. The account does not have cross-region inference enabled. What change lets the statement complete and report the problem only for the bad file?",
+   "options": [
+    "Set scale_factor to 4.0",
+    "Wrap AI_EXTRACT in TRY_TO_FILE",
+    "Enable cross-region inference (CORTEX_ENABLED_CROSS_REGION), so that per-document failures are returned in the error field",
+    "Add scores => TRUE"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: with cross-region inference, AI_EXTRACT returns the error for a corrupted or unsupported file in the error field and the statement continues. Without it, the whole statement fails. TRY_TO_FILE only handles an invalid reference, not corrupted content. scale_factor affects quality on large pages. scores adds scores and does not address errors.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q24",
+   "objective": "4.4",
+   "type": "multi",
+   "q": "A company wants to fine-tune arctic-extract for its custom claim forms. Which statements are correct? (Select 3)",
+   "options": [
+    "Snowflake recommends at least 20 training documents",
+    "Documents may be stored on a client-side encrypted internal stage",
+    "The training data is a Snowflake Dataset with file, prompt and response columns",
+    "The fine-tuned model is used for inference with AI_EXTRACT(model => 'db.schema.model', file => ...)",
+    "The model is invoked with <model>!PREDICT(GET_PRESIGNED_URL(...), 1)"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explanation": "Correct: the Dataset has file, prompt and response columns, at least 20 documents are recommended, and inference runs through AI_EXTRACT with the model parameter (responseFormat can override the questions). Fine-tuning does not support client-side encrypted stages. !PREDICT belongs to the decommissioned Document AI.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/arctic-extract-finetuning"
+  },
+  {
+   "id": "D4-Q25",
+   "objective": "4.4",
+   "type": "single",
+   "q": "A FinOps analyst needs the number of pages and documents processed by AI_EXTRACT per hour, including fine-tuning (train) operations. Which ACCOUNT_USAGE view provides PAGE_COUNT, DOCUMENT_COUNT and OPERATION_NAME columns?",
+   "options": [
+    "METERING_DAILY_HISTORY",
+    "WAREHOUSE_METERING_HISTORY",
+    "CORTEX_SEARCH_SERVING_USAGE_HISTORY",
+    "CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: CORTEX_DOCUMENT_PROCESSING_USAGE_HISTORY has the columns PAGE_COUNT, DOCUMENT_COUNT, FEATURE_COUNT, OPERATION_NAME (inference/train), CREDITS_USED and FUNCTION_NAME and covers PARSE_DOCUMENT, AI_EXTRACT and !PREDICT. METERING_DAILY_HISTORY is a daily per-service summary without pages. The Cortex Search serving view covers search. WAREHOUSE_METERING_HISTORY contains only warehouse credits.",
+   "source": "https://docs.snowflake.com/en/sql-reference/account-usage/cortex_document_processing_usage_history"
+  },
+  {
+   "id": "D4-Q28",
+   "objective": "4.4",
+   "type": "single",
+   "q": "An administrator created a stage with CREATE STAGE docs.inbox DIRECTORY = (ENABLE = TRUE); and uploaded PDFs with PUT ... AUTO_COMPRESS = FALSE. AI_PARSE_DOCUMENT(TO_FILE('@docs.inbox', 'a.pdf')) fails with: \"The provided file format .bin isn't supported. ... Ensure the file is stored with server-side encryption.\" What is the most likely cause and fix, as expected by the exam?",
+   "options": [
+    "The files were compressed to .gz; re-upload them with AUTO_COMPRESS = TRUE",
+    "The role lacks READ on the stage; GRANT READ ON STAGE docs.inbox TO ROLE <role>",
+    "The stage needs AUTO_REFRESH; run ALTER STAGE docs.inbox SET DIRECTORY = (AUTO_REFRESH = TRUE)",
+    "The internal stage uses the default client-side encryption (SNOWFLAKE_FULL); create a new stage with ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') and copy the files"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "D is correct: an internal stage created without an ENCRYPTION clause uses client-side encryption (SNOWFLAKE_FULL), and the '.bin ... server-side encryption' message is the documented symptom. The encryption type cannot be altered, so a new SSE stage is needed. (Since 7/2026 AI_PARSE_DOCUMENT supports client-side encrypted stages in Preview, but the exam was written earlier and expects SNOWFLAKE_SSE.) A is wrong: AUTO_COMPRESS = FALSE is correct and prevents .gz files; TRUE would cause an unsupported-format error. B is wrong: missing privileges produce 'Provided file cannot be accessed.' C is wrong: directory table refresh affects DIRECTORY() and streams, not reading a file by path.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/parse-document"
+  },
+  {
+   "id": "D4-Q29",
+   "objective": "4.4",
+   "type": "multi",
+   "q": "A new role DOC_ANALYST already has USAGE on the database and schema and USAGE on a warehouse. It must run AI_PARSE_DOCUMENT on files in the internal stage docs_db.docs.inbox. USE AI FUNCTIONS is still granted to PUBLIC. Which two grants are required? (Select 2)",
+   "options": [
+    "GRANT READ ON STAGE docs_db.docs.inbox TO ROLE doc_analyst;",
+    "GRANT USAGE ON STAGE docs_db.docs.inbox TO ROLE doc_analyst;",
+    "GRANT OWNERSHIP ON STAGE docs_db.docs.inbox TO ROLE doc_analyst;",
+    "GRANT CREATE MODEL ON SCHEMA docs_db.docs TO ROLE doc_analyst;",
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE doc_analyst;"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "A and E are correct: reading files from an internal stage requires READ on the stage (without it the function returns 'Provided file cannot be accessed.'), and calling AI_PARSE_DOCUMENT requires the SNOWFLAKE.CORTEX_USER database role. B is wrong: USAGE is the privilege for external stages; internal stages use READ (and WRITE). C is wrong: OWNERSHIP is far more than needed and is not a requirement. D is wrong: CREATE MODEL is needed only for arctic-extract fine-tuning, not for parsing.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-privileges-and-access"
+  },
+  {
+   "id": "D4-Q30",
+   "objective": "4.4",
+   "type": "single",
+   "q": "In an account without cross-region inference (CORTEX_ENABLED_CROSS_REGION = 'DISABLED'), the following statement fails for a 400-page contract:\nSELECT AI_EXTRACT(file => TO_FILE('@docs', 'contract.pdf'), responseFormat => {'signed_by': 'Who signed this agreement?'});\nThe signatures are on the last three pages. Which change fixes the error at the lowest cost?",
+   "options": [
+    "Pass FL_FILTER_PAGES(TO_FILE('@docs', 'contract.pdf'), [{'start': -3}]) as the file argument",
+    "Add scores => TRUE so that the call returns partial results",
+    "Split the question into three separate AI_EXTRACT calls",
+    "Use AI_PARSE_DOCUMENT with {'page_split': TRUE} and pass the full text to AI_EXTRACT as file"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A is correct: without cross-region inference AI_EXTRACT accepts at most 125 pages per document (1,000 with cross-region), and a failing file fails the whole statement. FL_FILTER_PAGES with {'start': -3} sends only the last three pages, which fixes the limit and bills only three pages. Enabling cross-region inference would also fix it, but processes all 400 pages. B is wrong: scores only adds confidence scores and does not change limits. C is wrong: the page limit is per document, not per question, and three calls cost three times as much. D is wrong: parsed text would have to be passed with the text argument, not file, and parsing all 400 pages adds cost.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D4-Q31",
+   "objective": "4.4",
+   "type": "single",
+   "q": "An AI_EXTRACT call with a JSON schema containing 5 table properties and 60 string properties fails with a 'Too many questions' error. Which change makes the call valid while keeping all fields?",
+   "options": [
+    "Change the 60 string properties to type 'array' so they count as a single list question",
+    "Enable cross-region inference, which raises the question limit to 1,000",
+    "Split the request into two AI_EXTRACT calls, e.g. the 5 tables + 40 entities in one call and the remaining 20 entities in another",
+    "Pass the schema with PARSE_JSON('...') instead of an object constant"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "C is correct: one AI_EXTRACT call allows at most 100 entity questions and at most 10 table questions, and each table question counts as 10 entity questions. 5 tables + 60 entities = 50 + 60 = 110 > 100, so the questions must be split; 5 tables + 40 entities = 90 and 20 entities fit. A is wrong: a list returns an array of values for one question and would change the meaning of the fields; it does not merge 60 different questions. B is wrong: cross-region inference raises the page limit (125 → 1,000), not the question limit. D is wrong: PARSE_JSON is just another way to pass the same responseFormat; the count stays the same.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D4-F01",
+   "objective": "4.1",
+   "front": "AI_PARSE_DOCUMENT syntax",
+   "back": "AI_PARSE_DOCUMENT(<file_object> [, <options>] [, <return_error_details>]) – file_object = FILE from TO_FILE('@stage','path') or FL_FILTER_PAGES(...). Returns JSON as a STRING → PARSE_JSON."
+  },
+  {
+   "id": "D4-F02",
+   "objective": "4.1",
+   "front": "AI_PARSE_DOCUMENT modes and the default",
+   "back": "'OCR' (default, text only), 'LAYOUT' (text + structure, Markdown with tables), 'AGENTIC' (Preview – additionally interprets charts/diagrams, up to 2,000 images)."
+  },
+  {
+   "id": "D4-F03",
+   "objective": "4.1",
+   "front": "page_split – what it does and which formats",
+   "back": "TRUE → output as a pages[] array with index (0-based, position in the original) and content. PDF, PPTX, DOCX only; other formats = error. Default FALSE. Recommended for documents above the token limit."
+  },
+  {
+   "id": "D4-F04",
+   "objective": "4.1",
+   "front": "page_filter vs FL_FILTER_PAGES",
+   "back": "Both select pages with an array [{'start':n,'end':m}] – start inclusive, end exclusive, indexes from 0, negative from the end. page_filter is an option (implies page_split); FL_FILTER_PAGES(file, pages) goes in place of the file argument. NEVER both in one call."
+  },
+  {
+   "id": "D4-F05",
+   "objective": "4.1",
+   "front": "extract_images – conditions and limits",
+   "back": "Only with mode 'LAYOUT'. Returns images[] with id, coordinates and image_base64. Max 50 images/document, < 4×4 px skipped, no extra charge. In AGENTIC = error."
+  },
+  {
+   "id": "D4-F06",
+   "objective": "4.1",
+   "front": "AI_PARSE_DOCUMENT output structure (without / with page_split)",
+   "back": "Without: {\"content\": \"...\", \"metadata\": {\"pageCount\": N}}. With: {\"metadata\": {\"pageCount\": N, \"processedPageCount\": k}, \"pages\": [{\"index\": 0, \"content\": \"...\", \"dimensions\": {...}}]}."
+  },
+  {
+   "id": "D4-F07",
+   "objective": "4.4",
+   "front": "What does AI_PARSE_DOCUMENT return on error?",
+   "back": "NULL by default (a multi-row query continues). With the 3rd argument return_error_details = TRUE it returns an OBJECT {value, error, metadata}; error = VARCHAR message (formerly errorInformation)."
+  },
+  {
+   "id": "D4-F08",
+   "objective": "4.1",
+   "front": "Legacy SNOWFLAKE.CORTEX.PARSE_DOCUMENT – syntax and differences",
+   "back": "SNOWFLAKE.CORTEX.PARSE_DOCUMENT('@stage', 'path', {'mode':'OCR'|'LAYOUT', 'page_split':TRUE|FALSE}). Stage and path as 2 strings (not FILE), error in the errorInformation field. Legacy, deprecated by end of 2026 → AI_PARSE_DOCUMENT."
+  },
+  {
+   "id": "D4-F09",
+   "objective": "4.1",
+   "front": "AI_EXTRACT syntax (all variants)",
+   "back": "AI_EXTRACT(<text>|<file>, <responseFormat>) or AI_EXTRACT(text => ... | file => ..., responseFormat => ... [, scores => TRUE|FALSE] [, citation => TRUE|FALSE]); fine-tuned: AI_EXTRACT(model => 'db.schema.m', file => ... [, responseFormat => ...]). text and file cannot be combined."
+  },
+  {
+   "id": "D4-F10",
+   "objective": "4.1",
+   "front": "4 responseFormat shapes for entities",
+   "back": "1) {'label':'question'} 2) ['question1','question2'] 3) [['label','question'], ...] 4) {'schema':{'type':'object','properties':{'label':{'description':'question','type':'string'}}}}."
+  },
+  {
+   "id": "D4-F11",
+   "objective": "4.1",
+   "front": "JSON schema for a list and a table in AI_EXTRACT",
+   "back": "List: 'x': {'description':'...','type':'array'}. Table: 't': {'description':'table name','type':'object','column_ordering':['a','b'],'properties':{'a':{'description':'A','type':'array'},'b':{...}}}. Table output = object of column arrays."
+  },
+  {
+   "id": "D4-F12",
+   "objective": "4.1",
+   "front": "JSON schema rules in AI_EXTRACT",
+   "back": "Top level always object. The only scalar = string (no number/boolean). Schema cannot be mixed with other formats or keys. column_ordering is case-sensitive and must match properties and the order in the document."
+  },
+  {
+   "id": "D4-F13",
+   "objective": "4.1",
+   "front": "AI_EXTRACT question and output limits",
+   "back": "Max 100 entity and 10 table questions per call; 1 table = 10 entities (e.g. 4 tables + 60 entities). Output max 512 tokens per entity and 4,096 tokens per table."
+  },
+  {
+   "id": "D4-F14",
+   "objective": "4.2",
+   "front": "AI_EXTRACT file limits",
+   "back": "< 100 MB; 1,000 pages with cross-region inference, 125 without; page max 10,000 × 10,000 px and 50 × 50 in (3,600 × 3,600 pt). 29 languages incl. Czech."
+  },
+  {
+   "id": "D4-F15",
+   "objective": "4.2",
+   "front": "AI_PARSE_DOCUMENT limits and formats",
+   "back": "100 MB, 2,000 pages, 10,000 × 10,000 px, font ≥ 8 pt. Formats: PDF, PPTX, DOCX, JPEG/JPG, PNG, TIFF/TIF, HTML, TXT. 15 languages (no Czech)."
+  },
+  {
+   "id": "D4-F16",
+   "objective": "4.1",
+   "front": "AI_EXTRACT output + scores + citation",
+   "back": "{\"error\": null, \"response\": {...}}; scores => TRUE adds scoring.scores.<field>.score (0–1, list/table aggregate only); citation => TRUE (Preview, requires cross-region) adds citations (bounding_boxes / text_spans). Both free, named syntax only."
+  },
+  {
+   "id": "D4-F17",
+   "objective": "4.4",
+   "front": "AI_EXTRACT with / without cross-region inference on a bad file",
+   "back": "With cross-region: the document error is returned in the error field and the statement continues (1,000-page limit). Without: the whole SQL statement fails (125-page limit, scale_factor 1.0–4.0 applies)."
+  },
+  {
+   "id": "D4-F18",
+   "objective": "4.1",
+   "front": "Question best practices for AI_EXTRACT",
+   "back": "Plain language, be specific (which date), one value per question, know what answer you expect, do not expect domain inference. Tables: exact column names, document order, description to tell tables apart, split long tables with FL_FILTER_PAGES."
+  },
+  {
+   "id": "D4-F19",
+   "objective": "4.2",
+   "front": "Document stage – correct CREATE STAGE",
+   "back": "CREATE STAGE s ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') DIRECTORY = (ENABLE = TRUE [, AUTO_REFRESH = TRUE]); The default internal stage = client-side (SNOWFLAKE_FULL) → unreadable via URLs. Encryption cannot be changed after creation. SSE does not support Tri-Secret Secure."
+  },
+  {
+   "id": "D4-F20",
+   "objective": "4.2",
+   "front": "7/2026 change in stage encryption for AI functions",
+   "back": "AI_EXTRACT and AI_PARSE_DOCUMENT now (Preview) also support client-side encrypted stages and accounts with PrivateLink/network policies. Before that only SNOWFLAKE_SSE worked. GET_PRESIGNED_URL and arctic-extract fine-tuning still need SSE."
+  },
+  {
+   "id": "D4-F21",
+   "objective": "4.2",
+   "front": "GET_PRESIGNED_URL – syntax, validity, privileges",
+   "back": "GET_PRESIGNED_URL(@stage, 'path' [, expiration_sec]). Default 3,600 s, max 604,800 s (7 days); AWS_ROLE stages and OneLake max 3,600. READ on internal / USAGE on external stage. Returns a URL even for a non-existent file (NoSuchKey)."
+  },
+  {
+   "id": "D4-F22",
+   "objective": "4.2",
+   "front": "Scoped vs stage file URL vs pre-signed URL",
+   "back": "BUILD_SCOPED_FILE_URL – 24 h, only for the user who generated it (UDFs, secure views). BUILD_STAGE_FILE_URL – permanent, requires privileges on the stage. GET_PRESIGNED_URL – anyone with the link, until expiry."
+  },
+  {
+   "id": "D4-F23",
+   "objective": "4.2",
+   "front": "TO_FILE – variants and traps",
+   "back": "TO_FILE('@stage','path') | TO_FILE(file_url) | TO_FILE(metadata_object); TRY_TO_FILE returns NULL. Not allowed in INSERT ... VALUES (use INSERT ... SELECT). '@stage/' with a slash → file not found. FILE cannot go into GROUP/ORDER/CLUSTER BY."
+  },
+  {
+   "id": "D4-F24",
+   "objective": "4.2",
+   "front": "Document Processing Playground – where and limits",
+   "back": "Snowsight: AI & ML » AI Studio. Role with CORTEX_USER. Max 10 documents, local upload max 50 MB (requires a personal database). Tabs Extraction / Markdown (LAYOUT) / Text (OCR), Code Snippets (SQL/Python), Open in Workspaces. GA 22 Jan 2026."
+  },
+  {
+   "id": "D4-F25",
+   "objective": "4.3",
+   "front": "Pipeline pattern for new documents (SQL skeleton)",
+   "back": "CREATE STAGE s ... DIRECTORY = (ENABLE = TRUE); CREATE STREAM s_str ON STAGE s; CREATE TASK t WAREHOUSE = wh SCHEDULE = '5 minutes' WHEN SYSTEM$STREAM_HAS_DATA('s_str') AS INSERT INTO tgt SELECT relative_path, AI_EXTRACT(file => TO_FILE('@s', relative_path), responseFormat => {...}) FROM s_str WHERE METADATA$ACTION = 'INSERT'; ALTER TASK t RESUME;"
+  },
+  {
+   "id": "D4-F26",
+   "objective": "4.3",
+   "front": "Why does the stream on a stage not see new files?",
+   "back": "The directory table is not refreshed: without AUTO_REFRESH you need ALTER STAGE s REFRESH. AUTO_REFRESH for internal stages is Preview, AWS only; external stages via SQS/Pub/Sub/Event Grid. Use AUTO_COMPRESS = FALSE with PUT."
+  },
+  {
+   "id": "D4-F27",
+   "objective": "4.4",
+   "front": "Billing: AI_PARSE_DOCUMENT vs AI_EXTRACT",
+   "back": "PARSE: per page (PDF/DOCX page, image = 1 page, HTML/TXT = 3,000 characters), extract_images free, with a filter only processedPageCount. EXTRACT: pages (970 tokens per page or image) + input + output tokens; scores/citations free. Warehouse max MEDIUM."
+  },
+  {
+   "id": "D4-F28",
+   "objective": "4.4",
+   "front": "Privileges for document processing",
+   "back": "USE AI FUNCTIONS (granted to PUBLIC by default) or per-function USE AI FUNCTION AI_EXTRACT + database role SNOWFLAKE.CORTEX_USER (or AI_FUNCTIONS_USER). Stage: READ (internal) / USAGE (external). Task owner: EXECUTE TASK. Fine-tuned model: OWNERSHIP/USAGE/READ on the model."
+  },
+  {
+   "id": "D4-F29",
+   "objective": "4.4",
+   "front": "arctic-extract fine-tuning – SQL and requirements",
+   "back": "SNOWFLAKE.CORTEX.FINETUNE('CREATE', 'model_name', 'arctic-extract', 'snow://dataset/db.schema.ds/versions/v1' [, validation_ds] [, '{\"max_epochs\": 3}']). Dataset: columns file, prompt, response. At least 20 documents, max 1,000 files, 100 entities / 10 tables, 64 pages (AWS) / 125 (Azure). No CSE stages or custom network policies. Requires CREATE MODEL. GA 4/2026."
+  },
+  {
+   "id": "D4-F30",
+   "objective": "4.4",
+   "front": "Document AI – status and migration",
+   "back": "UI and <build>!PREDICT(GET_PRESIGNED_URL(...), ver) decommissioned 16 Mar 2026 (BCR-2156). Steps: models to Model Registry, then AI_EXTRACT(model => 'db.schema.model', file => TO_FILE(...)), billed in tokens (arctic-tilt-entity/table), max 100 entities, no scores. New projects: AI_EXTRACT (arctic-extract)."
+  },
+  {
+   "id": "D4-F33",
+   "objective": "4.4",
+   "front": "'Provided file cannot be accessed.' vs 'Provided file cannot be found.'",
+   "back": "Cannot be accessed = missing privilege on the stage → GRANT READ (internal) / USAGE (external). Cannot be found = wrong path, trailing slash in '@stage/', deleted file or stale FILE value → check LIST @stage, call TO_FILE again."
+  },
+  {
+   "id": "D4-F34",
+   "objective": "4.4",
+   "front": "Error '.bin isn't supported ... Ensure the file is stored with server-side encryption' – cause and fix",
+   "back": "Internal stage with default client-side encryption (SNOWFLAKE_FULL). Create a new stage with ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') and copy the files – encryption type cannot be altered. (CSE support is Preview since 7/2026)"
+  },
+  {
+   "id": "D4-F35",
+   "objective": "4.4",
+   "front": "AI_EXTRACT 'got an error' checklist: pages and questions",
+   "back": "Pages: 125 without cross-region, 1,000 with it → FL_FILTER_PAGES or enable cross-region. Questions: max 100 entities and 10 tables per call, 1 table = 10 entities (5 tables + 60 entities = 110 → too many) → split calls. File < 100 MB. Without cross-region one bad file fails the whole statement."
+  }
+ ]
+}

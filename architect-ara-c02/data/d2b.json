@@ -1,0 +1,813 @@
+{
+ "domain": "D2b",
+ "title": "Architecture: Lifecycle, AI & Recovery",
+ "weight": 27,
+ "questions": [
+  {
+   "id": "D2b-Q01",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A finance team on Snowflake Enterprise Edition reports that a MERGE statement run 3 hours ago (query ID known) wrote wrong FX rates into the FX_RATES table. Requirements: 1. Restore the table to its exact state before that statement. 2. Keep the corrupted version available for the audit team. 3. Minimize downtime for consumers that query FX_RATES. Which approach should the Architect recommend?",
+   "options": [
+    "Run UNDROP TABLE FX_RATES and then re-run the corrected MERGE.",
+    "Create FX_RATES_FIX as a clone of FX_RATES BEFORE(STATEMENT => '<query_id>'), then run ALTER TABLE FX_RATES SWAP WITH FX_RATES_FIX.",
+    "Open a Snowflake Support case to restore the table from Fail-safe.",
+    "Refresh the secondary database in the DR account and promote it, because it still holds the previous version."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: a Time Travel clone at BEFORE(STATEMENT) recreates the pre-MERGE state, and SWAP is an atomic metadata switch; after the swap the old (corrupted) data stays under FX_RATES_FIX for audit. A – UNDROP only restores dropped objects; the table was not dropped. C – Fail-safe is for data past Time Travel, Support-only and slow; the data is still in Time Travel. D – a refresh replicates the current (corrupted) state; replication is not a backup.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-time-travel"
+  },
+  {
+   "id": "D2b-Q02",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "A bank must keep daily copies of its LEDGER database for 7 years. Requirements: 1. No user, including ACCOUNTADMIN, may delete a copy before it expires. 2. Restores must be self-service, without a Snowflake Support case. 3. The retention must not depend on Time Travel settings. Which combination of actions meets these requirements? (Select TWO).",
+   "options": [
+    "Create a backup policy WITH RETENTION LOCK, SCHEDULE = '1440 MINUTE' and EXPIRE_AFTER_DAYS = 2555, and attach it to a backup set FOR DATABASE LEDGER.",
+    "Set DATA_RETENTION_TIME_IN_DAYS = 2555 on the LEDGER database.",
+    "Rely on Fail-safe and set MIN_DATA_RETENTION_TIME_IN_DAYS = 90 on the account.",
+    "Run the account on Business Critical Edition and grant APPLY BACKUP RETENTION LOCK only to a dedicated security role.",
+    "Clone LEDGER nightly into a transient database named LEDGER_<date>."
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: a backup set with a retention-locked policy gives WORM, self-service restores (CREATE DATABASE … FROM BACKUP SET) independent of Time Travel; retention lock requires Business Critical and the APPLY BACKUP RETENTION LOCK account privilege. B – Time Travel maxes out at 90 days and owners can reduce it. C – Fail-safe is 7 days, Support-only and the minimum retention caps at 90 days. E – clones can be dropped by any role with privileges and transient objects have no Fail-safe.",
+   "source": "https://docs.snowflake.com/en/user-guide/backups"
+  },
+  {
+   "id": "D2b-Q03",
+   "objective": "2.5",
+   "type": "single",
+   "q": "On an Enterprise Edition account, ACCOUNTADMIN set MIN_DATA_RETENTION_TIME_IN_DAYS = 7. A developer creates a permanent table with DATA_RETENTION_TIME_IN_DAYS = 1. What is the effective Time Travel retention of the table?",
+   "options": [
+    "1 day, because the object-level setting overrides the account level",
+    "8 days, because the values are added",
+    "7 days, because the effective retention is the greater of the two values",
+    "90 days, because a minimum forces the edition maximum"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: MIN_DATA_RETENTION_TIME_IN_DAYS doesn't replace the object setting; the effective retention is MAX(DATA_RETENTION_TIME_IN_DAYS, MIN_DATA_RETENTION_TIME_IN_DAYS) = 7. A – the minimum acts as a floor, so 1 is raised. B – values are not summed. D – nothing forces the edition maximum.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-time-travel"
+  },
+  {
+   "id": "D2b-Q04",
+   "objective": "2.5",
+   "type": "single",
+   "q": "An Enterprise Edition account loads raw files into a TRANSIENT table STG_ORDERS with DATA_RETENTION_TIME_IN_DAYS = 1. No backups are configured. The table was dropped 3 days ago by mistake. What is the correct recovery path?",
+   "options": [
+    "Run UNDROP TABLE STG_ORDERS, because Enterprise Edition allows up to 90 days of Time Travel.",
+    "Open a Snowflake Support case to recover the table from Fail-safe.",
+    "Clone the table using AT(OFFSET => -60*60*24*3).",
+    "Recreate the table and reload it from the source files, because the data is no longer recoverable in Snowflake."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: transient tables have at most 1 day of Time Travel and no Fail-safe, and backups don't support transient tables, so after 3 days the data must be reloaded from source. A – the 90-day maximum applies only to permanent objects. B – transient tables have no Fail-safe. C – Time Travel cloning fails outside the retention period.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-failsafe"
+  },
+  {
+   "id": "D2b-Q05",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "An Architect clones the production database PROD_DB to DEV_DB for a test cycle. PROD_DB contains running tasks, a pipe that loads from a named internal stage, a pipe on an external S3 stage, and streams with unconsumed changes. Which TWO statements describe DEV_DB right after the clone? (Select TWO).",
+   "options": [
+    "All tasks in DEV_DB are running on the same schedule as in PROD_DB.",
+    "The tasks in DEV_DB are suspended and must be resumed individually.",
+    "Unconsumed records of the streams are available in the cloned streams.",
+    "Privileges granted on the PROD_DB database itself are inherited by the DEV_DB database.",
+    "The pipe that references the named internal stage is not cloned."
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: tasks in a clone are suspended by default, and pipes that reference an internal stage are not cloned (external-stage pipes are). A – tasks don't run until resumed. C – unconsumed stream records are inaccessible in the clone. D – the cloned container does not inherit privileges granted on the source container (child objects keep theirs).",
+   "source": "https://docs.snowflake.com/en/user-guide/object-clone"
+  },
+  {
+   "id": "D2b-Q06",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A retailer runs Snowflake Business Critical in AWS eu-central-1 and needs DR in Azure West Europe. Requirements: 1. RPO of 15 minutes or better. 2. Users, roles, warehouses, network policies and security integrations must be available after failover. 3. BI tools and ETL jobs must reconnect without changing their connection strings. Which design meets all requirements?",
+   "options": [
+    "A failover group with OBJECT_TYPES including DATABASES, USERS, ROLES, WAREHOUSES, NETWORK POLICIES and INTEGRATIONS, REPLICATION_SCHEDULE = '10 MINUTE', plus a connection object for client redirect.",
+    "A replication group with OBJECT_TYPES = DATABASES refreshed every 10 minutes, with users and roles recreated by script after an outage.",
+    "A direct share of all databases to the Azure account, with a reader account for the BI tools.",
+    "Nightly zero-copy clones of all databases with a task that copies them to the Azure account."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: failover groups replicate databases and account objects with point-in-time consistency, the 10-minute schedule meets the RPO, and client redirect gives a stable org-connection URL. B – a replication group cannot be promoted (no failover) and manual scripts break the requirements. C – shares are read-only and don't carry account objects. D – clones can't cross accounts and nightly is far beyond the RPO.",
+   "source": "https://docs.snowflake.com/en/user-guide/client-redirect"
+  },
+  {
+   "id": "D2b-Q07",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "An Architect documents what a secondary account will NOT have after a failover group refresh. Which TWO items are NOT replicated? (Select TWO).",
+   "options": [
+    "Stored procedures and UDFs in the replicated databases",
+    "Network policies included in OBJECT_TYPES",
+    "Time Travel history of the replicated tables",
+    "Files stored in external stages referenced by the replicated databases",
+    "Roles and their grants included in OBJECT_TYPES"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: Time Travel and Fail-safe data are maintained independently per account (only the latest table version replicates), and files on external stages are not replicated. A – procedures and UDFs replicate with their database. B – network policies are a supported object type. E – roles with grants replicate when ROLES is in OBJECT_TYPES.",
+   "source": "https://docs.snowflake.com/en/user-guide/account-replication-considerations"
+  },
+  {
+   "id": "D2b-Q08",
+   "objective": "2.5",
+   "type": "single",
+   "q": "During a planned DR test, the operator runs ALTER FAILOVER GROUP prod_fg PRIMARY in the target account, but the promotion does not proceed because a scheduled refresh is running. What should the runbook include to avoid this?",
+   "options": [
+    "Drop and recreate the secondary failover group before each test.",
+    "Run ALTER FAILOVER GROUP prod_fg SUSPEND in the target account before promoting it, and RESUME afterward on the remaining secondaries.",
+    "Set REPLICATION_SCHEDULE to 1 MINUTE so the refresh always completes quickly.",
+    "Run ALTER CONNECTION … PRIMARY first, which cancels running refreshes."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: promotion isn't possible while a refresh is running, so scheduled replication is suspended in the target before a graceful failover (SUSPEND IMMEDIATE also cancels an in-progress refresh) and resumed afterward. A – recreating forces a full initial refresh. C – a shorter schedule makes collisions more likely. D – the connection object only redirects clients and doesn't control group refreshes.",
+   "source": "https://docs.snowflake.com/en/user-guide/account-replication-failover-failback"
+  },
+  {
+   "id": "D2b-Q09",
+   "objective": "2.5",
+   "type": "single",
+   "q": "Which statement about Fail-safe is correct?",
+   "options": [
+    "Fail-safe can be queried with AT(OFFSET => …) after the Time Travel period ends.",
+    "Fail-safe duration is configurable up to 90 days on Enterprise Edition.",
+    "Fail-safe is a 7-day period after Time Travel for permanent tables, and recovery is done only by Snowflake Support on a best-effort basis.",
+    "Transient tables have a 1-day Fail-safe period."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: Fail-safe is non-configurable, 7 days, starts when Time Travel ends, applies to permanent tables, and only Snowflake Support can recover data (hours to days, best effort). A – Fail-safe is not user-accessible. B – it's fixed at 7 days; 90 days is the Time Travel maximum. D – transient (and temporary) tables have no Fail-safe.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-failsafe"
+  },
+  {
+   "id": "D2b-Q10",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A Business Critical account uses a backup set with a 1-year retention-locked policy for the CLAIMS database. Legal counsel requires that one specific backup be preserved beyond its expiration for an ongoing lawsuit, and released when the case closes. What should the Architect use?",
+   "options": [
+    "Place a legal hold on that backup using a role with the APPLY LEGAL HOLD privilege.",
+    "Attach a second policy with retention lock and EXPIRE_AFTER_DAYS = 3650 to the same backup set.",
+    "Increase DATA_RETENTION_TIME_IN_DAYS on CLAIMS to 90.",
+    "Run ALTER BACKUP SET … SUSPEND BACKUP POLICY so nothing expires."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: a legal hold applies to an individual backup, prevents deletion even after expiry, is audited, and can be removed later by a role with APPLY LEGAL HOLD. B – retention lock is irreversible and affects all backups, so it can't be released when the case closes. C – Time Travel doesn't extend backup retention. D – suspending the policy stops scheduled operations for the whole set and is not a targeted, auditable hold.",
+   "source": "https://docs.snowflake.com/en/user-guide/backups"
+  },
+  {
+   "id": "D2b-Q11",
+   "objective": "2.5",
+   "type": "single",
+   "q": "On an Enterprise Edition account, the ORDERS table (permanent, DATA_RETENTION_TIME_IN_DAYS = 7) was corrupted by a faulty ETL job 10 days ago. Nobody noticed until today. No backups exist. What can the Architect do?",
+   "options": [
+    "Clone ORDERS AT(OFFSET => -60*60*24*10) to get the pre-corruption state.",
+    "Increase DATA_RETENTION_TIME_IN_DAYS to 30, then query the table as of 10 days ago.",
+    "Restore the table from the DR account's secondary database Time Travel.",
+    "Open a Snowflake Support case to attempt recovery from Fail-safe, then add backups to the design."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: data changed 10 days ago left Time Travel after 7 days and is still within the following 7-day Fail-safe window, which only Support can use (best effort); backups would make this self-service in the future. A – Time Travel requests beyond retention fail. B – increasing retention only extends data still in Time Travel; it can't bring back purged history. C – the corruption replicated and secondaries keep their own Time Travel with the same window.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-failsafe"
+  },
+  {
+   "id": "D2b-Q12",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A team wants a writable copy of the OPS schema for testing. OPS contains standard tables and several hybrid tables. CREATE SCHEMA ops_test CLONE ops fails. Which statement is accurate?",
+   "options": [
+    "Hybrid tables can be cloned individually with CREATE HYBRID TABLE … CLONE as a zero-copy operation.",
+    "The schema clone succeeds with IGNORE HYBRID TABLES (skipping them); to include hybrid tables, clone at the database level, which copies the data and costs compute in proportion to its size.",
+    "Hybrid tables can never be cloned, so the database must be exported and reloaded.",
+    "The failure happens because the schema has Time Travel disabled; set DATA_RETENTION_TIME_IN_DAYS = 1 and retry."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: hybrid tables are supported only in database-level clones (a size-of-data copy, not zero-copy); schema clones fail unless IGNORE HYBRID TABLES is used. A – table-level cloning of hybrid tables is not supported (error 391411). C – database clones do include them. D – the failure is caused by the hybrid tables, not by retention.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-hybrid-clone"
+  },
+  {
+   "id": "D2b-Q13",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "Which TWO statements about Time Travel are correct? (Select TWO).",
+   "options": [
+    "When a schema is dropped, its child tables are retained for the schema's retention period, even if they had a longer explicit retention.",
+    "On Enterprise Edition, a transient table can have DATA_RETENTION_TIME_IN_DAYS = 30.",
+    "A dropped permanent table with DATA_RETENTION_TIME_IN_DAYS = 0 (and no account minimum) cannot be restored with UNDROP.",
+    "Reducing retention from 30 to 5 days immediately and synchronously purges the older data.",
+    "Time Travel history is replicated to secondary databases so they can be queried AT a past timestamp after failover."
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: dropped containers keep children for the parent's retention (drop children first to honor their own), and retention 0 disables Time Travel so UNDROP is impossible. B – transient tables are capped at 1 day. D – data moves to Fail-safe through a background process with no guaranteed timing. E – Time Travel history is not replicated; secondaries maintain their own.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-time-travel"
+  },
+  {
+   "id": "D2b-Q14",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A platform team designs grants for a new data product. Which of these objects is an account-level object rather than a schema-level object?",
+   "options": [
+    "Network rule",
+    "Secret",
+    "Stage",
+    "Virtual warehouse"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: virtual warehouses (like users, roles, resource monitors, integrations and network policies) live at the account level, so they are not cloned or replicated with a database. A – network rules are schema objects. B – secrets are schema objects. C – stages are schema objects.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-overview"
+  },
+  {
+   "id": "D2b-Q15",
+   "objective": "2.4",
+   "type": "multi",
+   "q": "A FinOps team needs read access to credit and storage usage history, and a governance team needs access to policy and tag reference views, both from the SNOWFLAKE database. Which TWO statements are correct? (Select TWO).",
+   "options": [
+    "The SNOWFLAKE database can be cloned into a FINOPS database so views can be modified.",
+    "Access is granted with IMPORTED PRIVILEGES on the SNOWFLAKE database or, more granularly, with SNOWFLAKE database roles such as USAGE_VIEWER and GOVERNANCE_VIEWER.",
+    "ACCOUNT_USAGE history is replicated to the DR account through the failover group.",
+    "ACCOUNT_USAGE views have data latency and keep about one year of history.",
+    "Users can create their own tables in the SNOWFLAKE.ACCOUNT_USAGE schema."
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: SNOWFLAKE is a system-shared database accessed via IMPORTED PRIVILEGES or its database roles (OBJECT_VIEWER, USAGE_VIEWER, GOVERNANCE_VIEWER, SECURITY_VIEWER), and ACCOUNT_USAGE has latency and ~1-year retention. A – it's a read-only imported database and can't be cloned. C – usage history is per account and not replicated. E – it is read-only.",
+   "source": "https://docs.snowflake.com/en/sql-reference/snowflake-db-roles"
+  },
+  {
+   "id": "D2b-Q16",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A company manages 4,000 Iceberg tables in an Iceberg REST catalog. Analysts must query new tables in Snowflake within a minute of their creation, without anyone writing per-table DDL. Which object should the Architect create?",
+   "options": [
+    "A catalog-linked database using a catalog integration, so namespaces and tables are discovered and synced automatically.",
+    "One externally managed Iceberg table per remote table, created by a scheduled procedure.",
+    "External tables over the Parquet data files with AUTO_REFRESH = TRUE.",
+    "A secondary database replicated from the catalog provider's account."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: a catalog-linked database (LINKED_CATALOG with a catalog integration) polls the remote catalog (SYNC_INTERVAL_SECONDS, default 30) and exposes namespaces as schemas and tables automatically. B – works but needs per-table DDL and custom automation. C – external tables don't use Iceberg metadata and need per-table DDL. D – replication works between Snowflake accounts, not from an external catalog.",
+   "source": "https://docs.snowflake.com/en/user-guide/tables-iceberg-catalog-linked-database"
+  },
+  {
+   "id": "D2b-Q17",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A provider wants to share one database with three consumer accounts. Consumers in group A must see only aggregated views and consumers in group B must see detail tables too, using a single share. How does the object hierarchy support this?",
+   "options": [
+    "Grant two account roles to the share and let consumers choose one.",
+    "Create a separate database per consumer group and clone the tables.",
+    "Create database roles inside the shared database, grant objects to them, grant the database roles to the share, and let consumers grant them to their own account roles.",
+    "Use secondary roles in the consumer accounts to filter the objects."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: database roles live inside the database, can be granted to a share, and consumers map them to their own roles, giving differentiated access in one share. A – account roles cannot be granted to shares. B – works but duplicates objects and management. D – secondary roles only combine a user's own roles and don't define what a share exposes.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-overview"
+  },
+  {
+   "id": "D2b-Q18",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A healthcare company is defining environments. Requirements: 1. Production must be on Business Critical with private connectivity only. 2. Development may use Enterprise Edition. 3. Production administrators must be different people from development administrators. 4. Developers need production-like data. Which design fits the Snowflake object hierarchy?",
+   "options": [
+    "One account with PROD_DB and DEV_DB databases and separate custom roles for each environment.",
+    "One account with a PROD schema and a DEV schema in a single database.",
+    "One account, with network policies set at the database level for PROD_DB only.",
+    "Separate PROD and DEV accounts in one organization, with data provided to DEV through database replication or sharing (masked where required)."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: edition, network policies/private connectivity and ACCOUNTADMIN are account-level, so different editions and separate admins require separate accounts; data crosses via replication or sharing. A – one account means one edition and one set of account administrators. B – even weaker isolation. C – network policies apply to accounts, users or integrations, not databases.",
+   "source": "https://docs.snowflake.com/en/user-guide/organizations"
+  },
+  {
+   "id": "D2b-Q19",
+   "objective": "2.3",
+   "type": "single",
+   "q": "Thirty data scientists each need a writable sandbox containing the 20 TB SALES database, refreshed weekly. Requirements: 1. Minimal storage cost. 2. Sandboxes ready within minutes. 3. Production must not be affected by sandbox changes. Which approach should the Architect use?",
+   "options": [
+    "Create a zero-copy clone of SALES for each data scientist every week.",
+    "Use CREATE TABLE AS SELECT for every table into 30 sandbox databases.",
+    "Share SALES with each data scientist through a direct share.",
+    "Replicate SALES into 30 secondary databases in the same account."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: clones are metadata-only, available within minutes, independent of production, and only changed micro-partitions add storage. B – CTAS copies 20 TB 30 times and takes hours. C – shares are read-only and work between accounts. D – secondary databases are read-only and replication targets other accounts.",
+   "source": "https://docs.snowflake.com/en/user-guide/object-clone"
+  },
+  {
+   "id": "D2b-Q20",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "Executives complain that dashboards are slow every morning between 6 and 9 a.m. QUERY_HISTORY shows that ELT jobs and 150 dashboard users share one LARGE warehouse, and dashboard queries queue. Which TWO actions provide workload isolation and handle the concurrency? (Select TWO).",
+   "options": [
+    "Resize the shared warehouse to 2X-LARGE during the morning.",
+    "Create a resource monitor on the warehouse to suspend it at 80 % of quota.",
+    "Move ELT jobs to a dedicated warehouse so they no longer compete with BI queries.",
+    "Enable search optimization on all fact tables.",
+    "Run dashboards on a separate multi-cluster warehouse with SCALING_POLICY = STANDARD."
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: separate warehouses isolate ELT from BI, and a multi-cluster warehouse (STANDARD policy) adds clusters for concurrent dashboard users. A – a bigger warehouse speeds up queries but doesn't isolate workloads or fix concurrency efficiently. B – a resource monitor controls cost and would make things worse. D – search optimization helps point lookups, not queuing.",
+   "source": "https://docs.snowflake.com/en/user-guide/warehouses-considerations"
+  },
+  {
+   "id": "D2b-Q21",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A platform team wants to manage databases, schemas, tables, roles, warehouses and grants as code. Requirements: 1. Declarative definitions with per-environment Jinja templating. 2. A preview of changes before deployment. 3. Detection of changes made outside the code. 4. No external state file or extra infrastructure. Which option fits best?",
+   "options": [
+    "SQL scripts in a Git repository object run with EXECUTE IMMEDIATE FROM",
+    "Snowflake DCM Projects with DEFINE statements and PLAN before deploy",
+    "The Snowflake Terraform provider with a remote state backend",
+    "CoCo generating DDL on demand in Workspaces"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: DCM Projects are declarative (DEFINE), support Jinja, preview with EXECUTE DCM PROJECT … PLAN, detect drift by planning against current state, and run natively in Snowflake. A – imperative scripts, no plan or drift detection. C – declarative with plan, but it needs an external state backend. D – an assistant, not a change-management process.",
+   "source": "https://docs.snowflake.com/en/user-guide/dcm-projects/dcm-projects-overview"
+  },
+  {
+   "id": "D2b-Q22",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A company wants to run versioned SQL deployment scripts stored in GitHub directly inside Snowflake, triggered by a task, without an external CI runner. Which steps are correct?",
+   "options": [
+    "Create a Git repository object and push the script from Snowflake to GitHub after each change.",
+    "Connect a shared workspace to GitHub and schedule the workspace with a task.",
+    "Create an API integration with API_PROVIDER = git_https_api and a Git repository object, run ALTER GIT REPOSITORY … FETCH, then EXECUTE IMMEDIATE FROM the file path in the repository.",
+    "Load the scripts into an internal stage with PUT and call them with CALL SYSTEM$EXECUTE_FILE."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the Git repository object is a read-only clone; FETCH syncs it and EXECUTE IMMEDIATE FROM runs a .sql file from a branch/tag path (and can be called by a task). A – the repository object can't commit or push. B – shared workspaces use draft/publish and aren't a scheduling mechanism. D – there is no such function, and it loses versioning.",
+   "source": "https://docs.snowflake.com/en/developer-guide/git/git-overview"
+  },
+  {
+   "id": "D2b-Q23",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A GitHub Actions pipeline must deploy a dbt project to Snowflake as a dbt Projects on Snowflake object and run its models and tests on every merge to main. Which TWO Snowflake CLI commands should the pipeline use? (Select TWO).",
+   "options": [
+    "snow dbt deploy sales_dbt --source ./dbt",
+    "snow app run --project ./dbt",
+    "snow git push sales_repo main",
+    "snow streamlit deploy sales_dbt",
+    "snow dbt execute sales_dbt build"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct A and E: snow dbt deploy uploads the project and creates/replaces the DBT PROJECT object, and snow dbt execute runs dbt commands (build runs models and tests). B – snow app is for Native Apps. C – there's no push; Git repository objects are read-only. D – Streamlit deployment is unrelated to dbt.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-cli/data-pipelines/dbt-projects"
+  },
+  {
+   "id": "D2b-Q24",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A release will restructure several tables in the MART schema. Requirements: 1. If validation fails, rollback must take seconds. 2. Rollback must restore data and structure together. 3. Storage overhead must be minimal. Which approach should the Architect use?",
+   "options": [
+    "Export MART to Parquet on S3 before the release and reload it on failure.",
+    "Rely on Fail-safe for rollback.",
+    "Increase DATA_RETENTION_TIME_IN_DAYS to 90 and run UNDROP on each changed table.",
+    "Clone MART to MART_PRE_RELEASE before deploying; on failure run ALTER SCHEMA MART SWAP WITH MART_PRE_RELEASE and re-apply grants on the schema if needed."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: a pre-release zero-copy clone costs almost no storage and SWAP restores data and structure atomically; grants on the cloned container itself aren't inherited and may need re-applying. A – export/reload is slow. B – Fail-safe is Support-only and slow. C – UNDROP restores dropped objects only, not altered ones, and doesn't roll back structure.",
+   "source": "https://docs.snowflake.com/en/user-guide/object-clone"
+  },
+  {
+   "id": "D2b-Q25",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "An organization on Business Critical requires that developers' private Workspaces and the team's shared Workspaces be available in the DR account after a regional failover. Which TWO configurations are needed? (Select TWO).",
+   "options": [
+    "Create a failover group with OBJECT_TYPES = WORKSPACES only, without users or databases.",
+    "Include USERS in the failover group's OBJECT_TYPES so private workspaces replicate with their owning users.",
+    "Include the database that holds the shared workspaces in ALLOWED_DATABASES of the failover group.",
+    "Rely on the Git integration of the workspaces, which keeps working automatically after failover.",
+    "Store the private workspaces in a LOCAL schema so they stay read-write in the secondary."
+   ],
+   "answer": [
+    1,
+    2
+   ],
+   "explanation": "Correct B and C: private workspaces replicate when their owning users are replicated (Business Critical), and shared workspaces replicate with the database that contains them. A – workspace replication works through replicated users (private) and databases (shared); a group without them replicates neither. D – Git integration isn't supported after failover and must be reconfigured. E – LOCAL workspaces are not replicated.",
+   "source": "https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces-replication"
+  },
+  {
+   "id": "D2b-Q26",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A data engineering team wants to collaborate on SQL and Python files in Snowsight. Requirements: 1. Access controlled by roles. 2. Edits should not be visible to others until the author decides. 3. Granting file access must not grant access to the underlying data. Which solution fits?",
+   "options": [
+    "A shared workspace created in a schema where the role has CREATE WORKSPACE, with READ/WRITE granted to team roles and the draft-and-publish workflow",
+    "A private workspace of the team lead, with the lead's password shared with the team",
+    "A Git repository object with WRITE granted to the team role",
+    "A named internal stage with the files and READ/WRITE granted to the team role"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: shared workspaces are RBAC-governed schema objects (READ/WRITE/OWNERSHIP), edits are drafts until published, and workspace access doesn't grant data or compute access. B – private workspaces are per user; sharing credentials breaks security. C – a Git repository object is read-only. D – a stage stores files but offers no editing or publish workflow.",
+   "source": "https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces-shared"
+  },
+  {
+   "id": "D2b-Q27",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A Streamlit in Snowflake app will be used by 300 sales reps daily. Requirements: 1. It needs a PyPI package that isn't in the Snowflake Conda channel. 2. Each rep must see only their own region's rows, enforced by an existing row access policy evaluated for the viewer. 3. Hosting cost should be low for an app that is open most of the day. Which TWO design choices meet the requirements? (Select TWO).",
+   "options": [
+    "Use the warehouse runtime with environment.yml listing the PyPI package.",
+    "Keep owner's rights and pass the viewer's region as a URL parameter.",
+    "Use the warehouse runtime and st.connection(\"snowflake-callers-rights\").",
+    "Use the container runtime with requirements.txt and an external access integration for PyPI.",
+    "Use restricted caller's rights via st.connection(\"snowflake-callers-rights\") with CALLER grants issued to the app owner role."
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct D and E: the container runtime installs PyPI packages, shares one long-running instance across viewers and is cheaper per minute for heavily used apps; restricted caller's rights (container runtime only) runs queries with the viewer's privileges limited by CALLER grants, so the row access policy applies per viewer. A – the warehouse runtime only uses the Conda channel. B – a URL parameter is user-controlled and not a security boundary. C – restricted caller's rights isn't supported in the warehouse runtime.",
+   "source": "https://docs.snowflake.com/en/developer-guide/streamlit/features/restricted-callers-rights"
+  },
+  {
+   "id": "D2b-Q28",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A data science team must run a GPU model-training container every night at 2 a.m. The container finishes in about 40 minutes. Compute must not run between jobs. Which design should the Architect use?",
+   "options": [
+    "CREATE SERVICE with MIN_INSTANCES = 1 on a GPU compute pool, left running permanently",
+    "EXECUTE JOB SERVICE on a GPU compute pool, called from a scheduled task, with the compute pool set to auto-suspend",
+    "A Snowpark-optimized warehouse running a Python stored procedure",
+    "A Streamlit app in the container runtime that starts training when opened"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: a job service runs to completion, can be scheduled from a task, and a compute pool with auto-suspend doesn't bill between runs. A – a long-running service keeps nodes busy all day. C – warehouses don't provide GPUs or arbitrary containers. D – an interactive app is not a scheduler.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/service-network-communications"
+  },
+  {
+   "id": "D2b-Q29",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "An SPCS service must expose a web UI to business users over the internet and call an external payment API at api.payments.example.com. Which TWO prerequisites must be in place? (Select TWO).",
+   "options": [
+    "The service owner role has the BIND SERVICE ENDPOINT privilege on the account, and the endpoint is defined with public: true.",
+    "An external access integration based on an egress network rule for api.payments.example.com, with USAGE granted to the service owner role.",
+    "The service is created and owned by ACCOUNTADMIN so that it can reach the internet.",
+    "A network policy with ALLOWED_IP_LIST = ('0.0.0.0/0') attached to the service.",
+    "An egress network rule with VALUE_LIST = ('*.example.com') to cover future hosts."
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Correct A and B: public ingress needs public: true plus BIND SERVICE ENDPOINT, and egress needs an external access integration (containers have no internet by default). C – ACCOUNTADMIN cannot create services; use a dedicated role. D – network policies control inbound access to Snowflake, not container egress. E – SPCS network rules need full hostnames; wildcards aren't supported.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/service-network-communications"
+  },
+  {
+   "id": "D2b-Q30",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A retailer wants weekly demand forecasts for 2,000 store-product series in SQL, with no data science team and minimal code. Forecasts must be refreshed automatically. Which approach should the Architect recommend?",
+   "options": [
+    "Ask Cortex Analyst for next week's demand for each store.",
+    "Call AI_COMPLETE with the sales history for each series in the prompt.",
+    "Train a SNOWFLAKE.ML.FORECAST model with SERIES_COLNAME for the store-product key, and schedule retraining and FORECAST calls with tasks.",
+    "Build a custom PyTorch model in SPCS behind a service function."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the ML forecasting function supports multi-series training in SQL, and tasks can schedule retraining and inference. A – Cortex Analyst generates SQL over existing data; it doesn't forecast. B – an LLM is not a time-series model, and this would be costly and imprecise. D – possible, but it adds a lot of code and operations without a data science team.",
+   "source": "https://docs.snowflake.com/en/user-guide/ml-functions/forecasting"
+  },
+  {
+   "id": "D2b-Q31",
+   "objective": "2.3",
+   "type": "single",
+   "q": "An enterprise wants employees using Claude Desktop and Cursor to query governed sales metrics and search contracts stored in Snowflake. Requirements: 1. Use the existing semantic view and Cortex Search service. 2. Enforce Snowflake RBAC per user. 3. No custom middleware. Which architecture fits?",
+   "options": [
+    "Create an external MCP server with CREATE EXTERNAL MCP SERVER that points to Claude Desktop.",
+    "Expose the tables through a public SPCS endpoint with a custom REST API.",
+    "Grant the clients' service account ACCOUNTADMIN so every tool works.",
+    "Create a Snowflake-managed MCP server (CREATE MCP SERVER) with Cortex Analyst and Cortex Search tools, and grant users' roles USAGE on the MCP server plus privileges on the underlying semantic view tables and search service."
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: the managed MCP server exposes Snowflake tools to external MCP clients; calls run with the user's role, which needs USAGE on the server and on every underlying object. A – external MCP servers (connectors) work in the opposite direction, letting Snowflake agents call outside tools. B – a custom API is middleware the requirements exclude. C – violates least privilege and per-user RBAC.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp"
+  },
+  {
+   "id": "D2b-Q32",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "Business users want one conversational interface that answers questions like 'What was revenue by branch last quarter, and what do our contracts say about penalties?' with follow-up questions. Revenue numbers must use the company's metric definitions. Which TWO components should the Architect use? (Select TWO).",
+   "options": [
+    "AI_COMPLETE with the full revenue table pasted into the prompt",
+    "A Cortex Search service over the revenue fact table to answer numeric questions",
+    "A Cortex Agent with a Cortex Analyst tool and a Cortex Search tool, using threads for multi-turn context",
+    "A semantic view that defines revenue as a metric with an explicit aggregation, plus verified queries",
+    "A SNOWFLAKE.ML.CLASSIFICATION model trained on the contract text"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: an agent orchestrates Analyst (structured) and Search (documents) and keeps conversation context in threads; the semantic view with metrics and verified queries ensures correct aggregation logic. A – doesn't scale, ignores metric definitions and is expensive. B – search returns text chunks, not aggregated numbers. E – classification predicts labels; it doesn't answer questions.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"
+  },
+  {
+   "id": "D2b-Q33",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A company runs an existing PostgreSQL 16 application with an ORM and connection pooling. It wants to run the application's operational database on the Snowflake platform. Requirements: 1. No application code changes. 2. High-concurrency OLTP. 3. Postgres extensions in use must keep working. Which option should the Architect recommend?",
+   "options": [
+    "Migrate the tables to hybrid tables and rewrite the ORM queries in Snowflake SQL.",
+    "Provision a Snowflake Postgres instance and point the application's Postgres driver at it.",
+    "Load the data into interactive tables for sub-second reads.",
+    "Use Snowpark Connect to run the application's SQL on a warehouse."
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Snowflake Postgres runs managed Postgres servers (major versions 16–19) that existing clients, ORMs and tooling connect to without code changes, with PgBouncer pooling for concurrency. A – hybrid tables use the Snowflake SQL dialect and need rewrites, with no Postgres extensions. C – interactive tables serve analytic reads, not OLTP writes. D – Snowpark Connect runs Spark workloads, not Postgres applications.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-postgres/about"
+  },
+  {
+   "id": "D2b-Q34",
+   "objective": "2.3",
+   "type": "single",
+   "q": "An ISV wants to give its fraud-scoring logic (Python code plus a container with a model server) to customers who are Snowflake users. Requirements: 1. Customer data must never leave the customer's account. 2. The ISV's code must be protected. 3. The ISV must be able to roll out new versions to all customers. Which approach fits?",
+   "options": [
+    "Share the ISV's tables with customers through a direct share.",
+    "Give customers read access to a Git repository with the code.",
+    "Build a Snowflake Native App with containers, publish it through a listing, and manage versions and patches with release directives.",
+    "Ask customers to replicate their data into the ISV's account, where the model runs."
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: a Native App is installed in the consumer's account, so data stays there; the app's logic is protected; it can include SPCS containers; release directives control versions. A – sharing distributes data, not running logic. B – exposes the code and offers no managed deployment. D – violates the data residency requirement.",
+   "source": "https://docs.snowflake.com/en/developer-guide/native-apps/native-apps-about"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D2b-F01",
+   "objective": "2.3",
+   "front": "Data lake directory structure — what matters?",
+   "back": "Separate prefixes per zone/source/entity plus date partitions (year=/month=/day=) → partition pruning for external tables, scoped Snowpipe notifications and storage integration locations, different IAM and lifecycle per zone."
+  },
+  {
+   "id": "D2b-F02",
+   "objective": "2.3",
+   "front": "Typical zones (layers)?",
+   "back": "Raw/landing (bronze) → staging/integration (silver) → curated/presentation (gold) + sandbox. Map them to databases or schemas so grants, retention, replication and cloning can be set per zone."
+  },
+  {
+   "id": "D2b-F03",
+   "objective": "2.3",
+   "front": "Separate accounts vs separate databases for prod/dev?",
+   "back": "Accounts: different editions, separate admins, network policies, compliance boundary (data moves by replication/sharing). Databases: one account, fast zero-copy clones, less overhead."
+  },
+  {
+   "id": "D2b-F04",
+   "objective": "2.3",
+   "front": "Workload isolation lever?",
+   "back": "Compute. Separate warehouses per workload; multi-cluster for concurrency; QAS for large scans; Snowpark-optimized for memory-heavy ML; SPCS compute pools for containers/GPU."
+  },
+  {
+   "id": "D2b-F05",
+   "objective": "2.3",
+   "front": "ELT vs ETL in Snowflake?",
+   "back": "ELT (load raw, transform with SQL/dbt/dynamic tables in Snowflake) is the default; ETL when data must be filtered/masked before landing or for heavy non-SQL processing."
+  },
+  {
+   "id": "D2b-F06",
+   "objective": "2.3",
+   "front": "Private vs Git-synced vs shared workspace?",
+   "back": "Private: user's Personal Database. Git-synced: private + external Git sync (commit/push). Shared: schema object, RBAC (READ/WRITE/OWNERSHIP), draft → publish."
+  },
+  {
+   "id": "D2b-F07",
+   "objective": "2.3",
+   "front": "Privileges to create a shared workspace?",
+   "back": "OWNERSHIP on the schema, or USAGE on the database + USAGE and CREATE WORKSPACE on the schema. Workspace access ≠ data or compute access."
+  },
+  {
+   "id": "D2b-F08",
+   "objective": "2.3",
+   "front": "How do workspaces replicate?",
+   "back": "Shared workspaces with their database; private ones with their owning users (USERS in OBJECT_TYPES → Business Critical). LOCAL workspaces are not replicated. Secondary = read-only; Git integration must be reconfigured after failover."
+  },
+  {
+   "id": "D2b-F09",
+   "objective": "2.3",
+   "front": "Snowflake CoCo?",
+   "back": "Agentic AI coding assistant (formerly Cortex Code): Snowsight, Desktop, CLI (GA), Excel/Sheets/Agent SDK (preview). Runs with the user's role, token-billed, daily credit limits, needs cross-region inference."
+  },
+  {
+   "id": "D2b-F10",
+   "objective": "2.3",
+   "front": "snow dbt commands?",
+   "back": "deploy (creates/replaces the DBT PROJECT object), execute <name> run|build|test…, list, describe, drop, copy. CLI ≥ 3.13; profile needs type/database/schema/role; credentials from CI secrets."
+  },
+  {
+   "id": "D2b-F11",
+   "objective": "2.3",
+   "front": "Snowflake Postgres — when?",
+   "back": "Managed Postgres instances (v16–19, AWS/Azure) on dedicated VMs, PgBouncer, Private Link. For high-concurrency OLTP, Postgres extensions, existing Postgres apps without code changes."
+  },
+  {
+   "id": "D2b-F12",
+   "objective": "2.3",
+   "front": "Terraform vs DCM Projects vs dbt?",
+   "back": "Terraform: account infra across accounts/cloud, external state. DCM: native declarative DEFINE + PLAN + drift detection, Jinja, one project per environment. dbt: transformations and tests."
+  },
+  {
+   "id": "D2b-F13",
+   "objective": "2.3",
+   "front": "Git repository object — capabilities?",
+   "back": "Read-only clone (GitHub, GitLab, Bitbucket, Azure DevOps, CodeCommit) via API integration git_https_api. FETCH to sync, EXECUTE IMMEDIATE FROM files, procedure/UDF handlers. No commit or push."
+  },
+  {
+   "id": "D2b-F14",
+   "objective": "2.3",
+   "front": "Fast rollback of a release?",
+   "back": "Pre-release zero-copy clone → ALTER SCHEMA/TABLE … SWAP WITH. Data errors: clone BEFORE(STATEMENT) + SWAP. Re-apply container grants (not cloned)."
+  },
+  {
+   "id": "D2b-F15",
+   "objective": "2.3",
+   "front": "Which ML function for which need?",
+   "back": "FORECAST (time series, multi-series), ANOMALY_DETECTION (outliers in time series), CLASSIFICATION (labels on tabular data), TOP_INSIGHTS (drivers). SQL, schema objects, run on a warehouse, schedule with tasks."
+  },
+  {
+   "id": "D2b-F16",
+   "objective": "2.3",
+   "front": "Managed MCP server vs MCP connectors?",
+   "back": "Managed MCP server: external AI clients → Snowflake tools (CREATE MCP SERVER, USAGE + privileges on underlying objects). Connectors: Snowflake agent → Jira/Slack/Gmail (API integration external_mcp + CREATE EXTERNAL MCP SERVER)."
+  },
+  {
+   "id": "D2b-F17",
+   "objective": "2.3",
+   "front": "Streamlit warehouse vs container runtime?",
+   "back": "Warehouse: one instance per viewer, Conda channel, owner's rights only. Container: one shared instance on a compute pool, PyPI, shared cache, cheaper for busy apps, supports restricted caller's rights."
+  },
+  {
+   "id": "D2b-F18",
+   "objective": "2.3",
+   "front": "Restricted caller's rights in Streamlit?",
+   "back": "Container runtime only; st.connection(\"snowflake-callers-rights\"); runs with the viewer's privileges limited by CALLER grants (MANAGE CALLER GRANTS → CALLER USAGE/SELECT to the app owner role); uses the viewer's default role."
+  },
+  {
+   "id": "D2b-F19",
+   "objective": "2.3",
+   "front": "SPCS ingress/egress essentials?",
+   "back": "Ingress: public: true + BIND SERVICE ENDPOINT on the account. Egress: none by default → external access integration (full hostnames, no wildcards). ACCOUNTADMIN cannot create services. Batch = EXECUTE JOB SERVICE."
+  },
+  {
+   "id": "D2b-F20",
+   "objective": "2.3",
+   "front": "Native App Framework — key ideas?",
+   "back": "Application package (manifest, setup script, optionally containers) → listing → APPLICATION in the consumer account. Data stays with the consumer, code is protected, versions/patches + release directives."
+  },
+  {
+   "id": "D2b-F21",
+   "objective": "2.4",
+   "front": "Account-level objects?",
+   "back": "Users, roles, warehouses, resource monitors, compute pools, integrations, network policies, connections, replication/failover groups, shares, databases, external volumes."
+  },
+  {
+   "id": "D2b-F22",
+   "objective": "2.4",
+   "front": "Database roles vs account roles?",
+   "back": "Database roles live in a database, can be granted to shares, replicate and clone with it; they must be granted to users via account roles. Account roles cannot be granted to shares."
+  },
+  {
+   "id": "D2b-F23",
+   "objective": "2.4",
+   "front": "Catalog-linked database?",
+   "back": "CREATE DATABASE … LINKED_CATALOG = (CATALOG = '<catalog integration>') — auto-discovers Iceberg REST/Glue namespaces and tables (sync every 30 s by default), supports writes. Not replicable or cloneable; no UNDROP ICEBERG TABLE."
+  },
+  {
+   "id": "D2b-F24",
+   "objective": "2.4",
+   "front": "SNOWFLAKE database access?",
+   "back": "Read-only system-shared database. GRANT IMPORTED PRIVILEGES, or database roles OBJECT_VIEWER, USAGE_VIEWER, GOVERNANCE_VIEWER, SECURITY_VIEWER (+ CORTEX_USER etc.). ACCOUNT_USAGE has latency and about 1 year of history; not replicated."
+  },
+  {
+   "id": "D2b-F25",
+   "objective": "2.5",
+   "front": "Time Travel limits by edition?",
+   "back": "Standard: max 1 day. Enterprise+: permanent 0–90 days. Transient/temporary: 0–1 day. Effective = MAX(DATA_RETENTION_TIME_IN_DAYS, MIN_DATA_RETENTION_TIME_IN_DAYS)."
+  },
+  {
+   "id": "D2b-F26",
+   "objective": "2.5",
+   "front": "UNDROP gotchas?",
+   "back": "Fails if a same-named object exists (rename first); restores in place; children of a dropped container use the parent's retention; retention 0 = no UNDROP; needs the CREATE privilege on the container."
+  },
+  {
+   "id": "D2b-F27",
+   "objective": "2.5",
+   "front": "What happens to tasks, pipes and streams in a clone?",
+   "back": "Tasks suspended; internal-stage pipes not cloned (external ones cloned, paused/STOPPED_CLONED); unconsumed stream records inaccessible; internal named stages only with INCLUDE INTERNAL STAGES; table stages empty."
+  },
+  {
+   "id": "D2b-F28",
+   "objective": "2.5",
+   "front": "Grants and clones?",
+   "back": "Child objects of a cloned DB/schema keep grants; the cloned container doesn't inherit grants on the source. Single table/view: COPY GRANTS (all except OWNERSHIP)."
+  },
+  {
+   "id": "D2b-F29",
+   "objective": "2.5",
+   "front": "Backup set vs backup policy?",
+   "back": "Set = schema object with backups of one table/schema/database. Policy = SCHEDULE (min 60 minutes) + EXPIRE_AFTER_DAYS + optional RETENTION LOCK, attachable to many sets. Restore: CREATE … FROM BACKUP SET … IDENTIFIER '<id>'."
+  },
+  {
+   "id": "D2b-F30",
+   "objective": "2.5",
+   "front": "Retention lock vs legal hold?",
+   "back": "Retention lock: policy-level WORM, irreversible, expiry can only grow, nobody (even Support) can delete early. Legal hold: on one backup, survives expiry, removable with APPLY LEGAL HOLD. Both need Business Critical."
+  },
+  {
+   "id": "D2b-F31",
+   "objective": "2.5",
+   "front": "Fail-safe?",
+   "back": "7 days after Time Travel, permanent tables only, not user-accessible, Snowflake Support best effort (hours to days), billed storage, not replicated. Prefer backups for critical data."
+  },
+  {
+   "id": "D2b-F32",
+   "objective": "2.5",
+   "front": "Replication vs failover group editions?",
+   "back": "Database and share replication (replication groups): all editions. Account objects, failover groups, failover/failback, client redirect: Business Critical+."
+  },
+  {
+   "id": "D2b-F33",
+   "objective": "2.5",
+   "front": "Not replicated?",
+   "back": "Time Travel/Fail-safe history, external stage files, user/table stage files, event tables, queue notification integrations, externally managed Iceberg, query/login history, catalog-linked databases."
+  },
+  {
+   "id": "D2b-F34",
+   "objective": "2.5",
+   "front": "Client redirect?",
+   "back": "CREATE CONNECTION → ENABLE FAILOVER TO ACCOUNTS → secondary AS REPLICA OF → ALTER CONNECTION … PRIMARY. URL <org>-<connection>.snowflakecomputing.com; accounts in different regions; Business Critical."
+  }
+ ]
+}

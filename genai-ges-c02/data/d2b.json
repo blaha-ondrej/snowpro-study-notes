@@ -1,0 +1,870 @@
+{
+ "domain": "D2b",
+ "title": "Chat Apps, Pipelines & Third-party Models (2.3–2.5)",
+ "weight": 38,
+ "questions": [
+  {
+   "id": "D2b-Q01",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A developer builds a multi-turn chatbot with SNOWFLAKE.CORTEX.COMPLETE and passes the conversation as an array of objects. Which array is VALID?",
+   "options": [
+    "[{'role':'system','content':'Be brief'},{'role':'user','content':'Hi'},{'role':'assistant','content':'Hello'},{'role':'user','content':'Price?'}]",
+    "[{'role':'system','content':'A'},{'role':'system','content':'B'},{'role':'user','content':'Hi'}]",
+    "[{'role':'user','content':'Hi'},{'role':'system','content':'Be brief'}]",
+    "[{'role':'assistant','content':'Hello'},{'role':'user','content':'Hi'}]"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: system is optional, only one, and must be first; user follows system/assistant, assistant follows user. C – system is not first. B – two system messages. D – assistant cannot be first (it must follow user).",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/complete-snowflake-cortex"
+  },
+  {
+   "id": "D2b-Q02",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A Streamlit chat app keeps the full conversation in st.session_state and sends it to the LLM on every turn. After ~30 turns, responses get slower and more expensive, and some requests fail. Which TWO actions address this? (Select 2)",
+   "options": [
+    "Enable a larger warehouse size so the LLM has a larger context window",
+    "Switch to COMPLETE without the options argument so history is cached server-side",
+    "Send only the last N turns or a summary of older turns",
+    "Set temperature to 0 to reduce token usage",
+    "Count tokens with AI_COUNT_TOKENS and trim history to stay within the model's context window"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: the LLM is stateless, the whole history is paid as input tokens and must fit into the context window → trim/summarize and watch tokens. A – warehouse size affects neither the context window nor the speed of AI functions (max MEDIUM recommended). D – temperature does not change the number of input tokens. B – the server caches nothing; also, without options you cannot send a messages array.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D2b-Q03",
+   "objective": "2.3",
+   "type": "single",
+   "q": "In a multi-turn request to the Cortex Analyst REST API (/api/v2/cortex/analyst/message), which roles are used for previous turns in the messages array?",
+   "options": [
+    "system and user",
+    "user and analyst",
+    "user and assistant",
+    "user, assistant and tool"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: Cortex Analyst uses the roles 'user' (questions) and 'analyst' (previous answers with text and SQL); the last message must be 'user'. A/C/D are roles from COMPLETE or other APIs, not from Analyst.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst"
+  },
+  {
+   "id": "D2b-Q04",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A Cortex Analyst request body must identify the semantic layer. Which THREE fields are valid ways to do so? (Select 3)",
+   "options": [
+    "semantic_view",
+    "semantic_yaml_stage",
+    "semantic_model_file",
+    "semantic_models",
+    "search_service"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explanation": "Correct: semantic_view (DB.SCHEMA.SV), semantic_model_file (@stage/path.yaml) and semantic_models (array, Analyst picks the most suitable one); the fourth valid option is semantic_model (YAML as a string). search_service is the tool_resources key for Cortex Search in an agent; semantic_yaml_stage does not exist.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/rest-api"
+  },
+  {
+   "id": "D2b-Q05",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A Streamlit in Snowflake app calls Cortex Analyst and receives a 'sql' content item. What must the app do to show the result table to the user?",
+   "options": [
+    "Call the /api/v2/cortex/analyst/execute endpoint",
+    "Pass the SQL to SNOWFLAKE.CORTEX.SEARCH_PREVIEW",
+    "Execute the returned SQL statement itself, e.g. session.sql(statement)",
+    "Nothing; Cortex Analyst returns the result set in the 'results' field"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: Cortex Analyst only generates SQL (statement + confidence), it does not run it; the app runs it with its role's privileges. D – there is no result set in the response. A – an execute endpoint does not exist (only message and feedback). B – SEARCH_PREVIEW is a Cortex Search testing function.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst/rest-api"
+  },
+  {
+   "id": "D2b-Q06",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A team wants to call the Cortex Agents REST API from a Streamlit in Snowflake app that runs on a warehouse runtime. What is the documented outcome?",
+   "options": [
+    "It works only with stream=false",
+    "It works only through _snowflake.send_snow_api_request with a 15-minute timeout",
+    "It works if the app owner role has CORTEX_AGENT_USER",
+    "It is not supported; use a container runtime for the app"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: Cortex Agents docs: 'Cortex Agents APIs are not supported from within a Streamlit in Snowflake (SiS) application' in the warehouse runtime → container runtime. A/B/C – no privilege or parameter setting works around this in the warehouse runtime.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents"
+  },
+  {
+   "id": "D2b-Q07",
+   "objective": "2.3",
+   "type": "single",
+   "q": "Which Python code correctly queries a Cortex Search service from a Snowpark session?",
+   "options": [
+    "Root(session).databases['KB'].schemas['DOCS'].cortex_search_services['SVC'].search(query='reset password', columns=['chunk'], limit=5)",
+    "session.sql(\"SELECT * FROM TABLE(CORTEX_SEARCH('SVC','reset password'))\")",
+    "session.cortex.search('KB.DOCS.SVC', 'reset password')",
+    "snowflake.cortex.Search('SVC', query='reset password')"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: snowflake.core Root → databases → schemas → cortex_search_services[...].search(query, columns, filter, limit). C, D, B – such APIs/table functions do not exist (the SQL variant is only SNOWFLAKE.CORTEX.SEARCH_PREVIEW for testing).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D2b-Q08",
+   "objective": "2.3",
+   "type": "single",
+   "q": "In a Cortex Agent specification, a tool is defined with name 'SalesAnalyst' and type 'cortex_analyst_text_to_sql'. How is the semantic view bound to the tool?",
+   "options": [
+    "models: { SalesAnalyst: 'DB.S.SV' }",
+    "tool_resources: { SalesAnalyst: { semantic_view: 'DB.S.SV' } }",
+    "tool_spec.semantic_view: 'DB.S.SV'",
+    "instructions.orchestration: 'use DB.S.SV'"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: tool resources are specified in tool_resources and the key must match the tool's 'name'. C – tool_spec contains type/name/description/input_schema. A – models sets the orchestration model. D – instructions are text, they don't bind an object.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-agent"
+  },
+  {
+   "id": "D2b-Q09",
+   "objective": "2.3",
+   "type": "single",
+   "q": "An application calls POST /api/v2/databases/SALES/schemas/AI/agents/SALES_AGENT:run and tries to override the orchestration model in the request body. What happens?",
+   "options": [
+    "The model is overridden only when stream=false",
+    "The request-level model overrides the agent's model for that run",
+    "The agent-object endpoint does not accept models, instructions or orchestration; use /api/v2/cortex/agent:run without an agent object for full inline configuration",
+    "The agent is permanently updated with the new model"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the endpoint with an agent object cannot set models, instructions or orchestration; full configuration in the body is possible only with /api/v2/cortex/agent:run. B, A, D – do not match the docs; a permanent change is possible only via CREATE OR REPLACE/ALTER AGENT.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-run"
+  },
+  {
+   "id": "D2b-Q10",
+   "objective": "2.3",
+   "type": "single",
+   "q": "A client streams responses from agent:run. Which SSE event carries incremental answer text to render token by token?",
+   "options": [
+    "response.tool_result",
+    "metadata",
+    "message.content.delta",
+    "response.text.delta"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: response.text.delta. C – message.content.delta is a Cortex Analyst API streaming event. A – tool result. B – metadata carries the message_id (for parent_message_id).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-run"
+  },
+  {
+   "id": "D2b-Q11",
+   "objective": "2.3",
+   "type": "single",
+   "q": "Using Cortex Agent threads, what value should parent_message_id have on the second user turn?",
+   "options": [
+    "The message_id of the last successful assistant message, taken from the metadata event",
+    "The message_id of the previous user message",
+    "0",
+    "The thread_id"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: after the first turn (parent_message_id = 0) you use the message_id of the last successful assistant message from the metadata event. C – 0 only at the start of the thread. B – the docs explicitly advise against the user message ID. D – thread_id is a separate field.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-threads"
+  },
+  {
+   "id": "D2b-Q12",
+   "objective": "2.3",
+   "type": "single",
+   "q": "An admin created a Cortex Agent and granted USAGE on it, its database and schema to role SALES. The account has a Snowflake Intelligence object. Sales users still don't see the agent in Snowflake Intelligence. What is missing?",
+   "options": [
+    "Move the agent to the SNOWFLAKE_INTELLIGENCE.AGENTS schema is the only option",
+    "ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT <db.schema.agent>",
+    "GRANT OWNERSHIP ON AGENT to SALES",
+    "GRANT CREATE AGENT ON SCHEMA to SALES"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: when the Snowflake Intelligence object exists, the UI shows only agents added to it; adding is not automatic. C/D – unnecessary and dangerous privileges. A – SNOWFLAKE_INTELLIGENCE.AGENTS is a legacy (deprecated) pattern; with the object, an agent is added via ADD AGENT.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/deploy-agents"
+  },
+  {
+   "id": "D2b-Q13",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A company wants to restrict Cortex Agents to the sales team only and keep other Cortex features away from everyone else. Which TWO steps are required? (Select 2)",
+   "options": [
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_AGENT_USER TO ROLE sales_role",
+    "GRANT USAGE ON WAREHOUSE TO ROLE PUBLIC",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'DISABLED'",
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_AGENT_USER TO USER jdoe",
+    "REVOKE DATABASE ROLE SNOWFLAKE.CORTEX_USER FROM ROLE PUBLIC"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct E and A: CORTEX_USER is in PUBLIC by default → revoke it, then grant CORTEX_AGENT_USER (Agents API only, incl. Intelligence) to a specific role. D – a database role cannot be granted directly to a user. B – unrelated. C – cross-region does not control role access.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-cowork/deploy-agents"
+  },
+  {
+   "id": "D2b-Q14",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A table receives ~100k new product reviews daily. The team wants each new review classified once with AI_CLASSIFY at the lowest cost. Which design fits best?",
+   "options": [
+    "A view that calls AI_CLASSIFY on the whole table, queried by BI",
+    "A 4X-LARGE warehouse to parallelize the calls",
+    "A stream on the table plus a task with WHEN SYSTEM$STREAM_HAS_DATA that inserts AI_CLASSIFY results for METADATA$ACTION = 'INSERT' rows",
+    "A task that runs CREATE OR REPLACE TABLE ... AS SELECT AI_CLASSIFY(...) over all rows every hour"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the stream delivers only new rows, the task doesn't run without data, each row is classified once. A – the view calls AI on every query over all rows. D – pays tokens for the whole table repeatedly. B – a warehouse larger than MEDIUM doesn't speed up AI functions, it only costs more.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D2b-Q15",
+   "objective": "2.4",
+   "type": "multi",
+   "q": "Which TWO statements about AI_COMPLETE error behavior in batch SQL are correct? (Select 2)",
+   "options": [
+    "If a row cannot be processed, AI_COMPLETE returns NULL and the multi-row query continues",
+    "Errors are written automatically to the CORTEX_ERRORS view",
+    "Passing return_error_details as TRUE returns an OBJECT with 'value' and 'error' fields",
+    "AI_COMPLETE retries failed rows on a larger warehouse",
+    "Any single row error always aborts the whole statement"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: AI_COMPLETE returns NULL on error, rows with errors don't stop the query; with return_error_details = TRUE you get {value, error}. E – not true for AI_COMPLETE (true e.g. for AI_EXTRACT without cross-region inference). B, D – do not exist.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_complete"
+  },
+  {
+   "id": "D2b-Q16",
+   "objective": "2.4",
+   "type": "single",
+   "q": "An AI_EXTRACT pipeline over thousands of PDFs fails completely whenever one corrupted file is present. Cross-region inference is disabled. What explains this?",
+   "options": [
+    "The stage lacks a directory table",
+    "The warehouse is too small",
+    "AI_EXTRACT never tolerates errors",
+    "Without cross-region inference, per-document errors fail the whole SQL statement; with CRI they are reported in the 'error' field and processing continues"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: AI_EXTRACT docs – with CRI a document error goes into the error field, without CRI it fails the whole statement. C – inaccurate. B – warehouse size is unrelated. A – without a directory table the query could not be written over DIRECTORY/stream at all.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_extract"
+  },
+  {
+   "id": "D2b-Q17",
+   "objective": "2.4",
+   "type": "multi",
+   "q": "A pipeline must automatically extract fields from PDF invoices as they are uploaded to an internal stage. Which THREE components are needed? (Select 3)",
+   "options": [
+    "An external function calling an OCR API",
+    "A task that calls AI_EXTRACT(file => TO_FILE('@stage', relative_path), ...) for rows with METADATA$ACTION = 'INSERT'",
+    "A stage with DIRECTORY = (ENABLE = TRUE)",
+    "A stream created ON STAGE to capture new files from the directory table",
+    "A Cortex Search service on the stage"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explanation": "Correct C, D, B: directory table + stream on the stage + task with AI_EXTRACT/TO_FILE is the documented pattern. E – Cortex Search is retrieval, not field extraction. A – unnecessary, AI_EXTRACT/AI_PARSE_DOCUMENT run natively.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-dirtables-pipeline"
+  },
+  {
+   "id": "D2b-Q18",
+   "objective": "2.4",
+   "type": "multi",
+   "q": "Which TWO statements about GET_PRESIGNED_URL are correct? (Select 2)",
+   "options": [
+    "It requires server-side encryption on the stage",
+    "Its maximum expiration is always 3600 seconds",
+    "It fails at generation time if the file does not exist",
+    "On an internal stage the role needs the READ privilege",
+    "It works for Azure stages accessed via a user-generated SAS token"
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D. C – a URL is generated even for a non-existent file (the NoSuchKey error appears only when opening it). E – Azure only via a storage integration, it fails with a SAS token. B – max 7 days, 3600 s only for AWS_ROLE/OneLake.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/get_presigned_url"
+  },
+  {
+   "id": "D2b-Q19",
+   "objective": "2.4",
+   "type": "single",
+   "q": "Which call splits Markdown text into chunks of at most 1500 characters with 200 characters of overlap?",
+   "options": [
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(text, 'markdown', 1500, 200)",
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(text, 'markdown', 200, 1500)",
+    "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(text, 1500, 200, 'markdown')",
+    "SPLIT_TO_TABLE(text, 1500)"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: order (text, format, chunk_size, overlap [, separators]); chunk_size is in characters; overlap must be smaller than chunk_size. C – wrong order. D – SPLIT_TO_TABLE splits by a delimiter. B – overlap > chunk_size is invalid.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/split_text_recursive_character-snowflake-cortex"
+  },
+  {
+   "id": "D2b-Q20",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A dynamic table uses AI_COMPLETE in its SELECT. The team runs CREATE OR REPLACE on it to change the prompt and costs spike. Why?",
+   "options": [
+    "TARGET_LAG was reset to 1 minute",
+    "CREATE OR REPLACE discards stored results, so the next refresh calls the AI function for every row",
+    "Dynamic tables never support AI functions",
+    "AI_COMPLETE is billed per refresh, not per token"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: docs 'Use AI functions in dynamic tables' – CREATE OR REPLACE discards the results and the next refresh calls AI for all rows; CREATE OR ALTER / CUSTOM_INCREMENTAL is recommended. C – since 9/2025 AI functions are supported in incremental refresh. A – unrelated. D – AI functions are billed per token.",
+   "source": "https://docs.snowflake.com/user-guide/dynamic-tables/ai-functions"
+  },
+  {
+   "id": "D2b-Q21",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A manager wants one summary per product of thousands of customer complaints. Which function is designed for this?",
+   "options": [
+    "AI_EMBED then VECTOR_AVG",
+    "AI_CLASSIFY per row",
+    "AI_AGG(complaint, 'Summarize the main complaints') with GROUP BY product",
+    "AI_COMPLETE over LISTAGG(complaint) per product"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: AI_AGG (and AI_SUMMARIZE_AGG) aggregate text across rows and are not limited by the context window. D – LISTAGG of thousands of texts hits the context limit. B – classification, not a summary. A – an average of embeddings is not a text summary.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql"
+  },
+  {
+   "id": "D2b-Q22",
+   "objective": "2.5",
+   "type": "single",
+   "q": "What is the correct order to deploy a custom container in Snowpark Container Services?",
+   "options": [
+    "CREATE SERVICE → docker push → CREATE IMAGE REPOSITORY → CREATE COMPUTE POOL",
+    "CREATE COMPUTE POOL → CREATE SERVICE → docker build",
+    "docker push to Docker Hub → CREATE SERVICE FROM 'docker.io/...'",
+    "CREATE IMAGE REPOSITORY → docker build/tag/push to the registry URL → CREATE COMPUTE POOL → CREATE SERVICE with a specification"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: the image must be in a Snowflake image repository before the service specification uses it; the compute pool must exist at CREATE SERVICE. A, B – wrong order. C – the spec references an image in the Snowflake repo (/db/schema/repo/image:tag), not Docker Hub.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/working-with-registry-repository"
+  },
+  {
+   "id": "D2b-Q23",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "Which THREE parameters are REQUIRED in CREATE COMPUTE POOL? (Select 3)",
+   "options": [
+    "AUTO_SUSPEND_SECS",
+    "INSTANCE_FAMILY",
+    "AUTO_RESUME",
+    "MAX_NODES",
+    "MIN_NODES"
+   ],
+   "answer": [
+    1,
+    3,
+    4
+   ],
+   "explanation": "Correct MIN_NODES, MAX_NODES, INSTANCE_FAMILY. AUTO_SUSPEND_SECS (default 3600) and AUTO_RESUME (default TRUE) are optional.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-compute-pool"
+  },
+  {
+   "id": "D2b-Q24",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A service exposes an endpoint with public: true in its specification. Which account-level privilege must the service owner role have?",
+   "options": [
+    "BIND SERVICE ENDPOINT",
+    "CREATE ENDPOINT",
+    "MANAGE GRANTS",
+    "CREATE INTEGRATION"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: BIND SERVICE ENDPOINT ON ACCOUNT is needed only for services with public endpoints. B – does not exist. C, D – unrelated to ingress endpoints.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-service"
+  },
+  {
+   "id": "D2b-Q25",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A nightly batch inference container must run to completion and release resources afterwards. Which command fits?",
+   "options": [
+    "ALTER COMPUTE POOL ... RESUME",
+    "EXECUTE JOB SERVICE IN COMPUTE POOL ... FROM SPECIFICATION ...",
+    "CREATE TASK ... AS CREATE SERVICE",
+    "CREATE SERVICE ... MIN_INSTANCES = 0"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: a job service ends when all containers finish (ASYNC optional, REPLICAS for parallelism). D – MIN_INSTANCES must be ≥ 1 and the service is long-running. C – impractical, the service would keep running. A – only resumes the pool.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/execute-job-service"
+  },
+  {
+   "id": "D2b-Q26",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "A model logged in the Model Registry must be served on GPUs in SPCS and called from SQL. Which TWO statements are correct? (Select 2)",
+   "options": [
+    "Request GPUs for a scikit-learn model to speed it up",
+    "Use mv.create_service(service_name=..., service_compute_pool=..., gpu_requests='1') with an existing GPU compute pool",
+    "The compute pool is created automatically by create_service",
+    "Set target_platforms=['WAREHOUSE'] so the model can use GPUs",
+    "After deployment, call it in SQL as <service_name>!predict(...)"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E. D – a warehouse has no GPU; for SPCS it is SNOWPARK_CONTAINER_SERVICES. A – GPU for a CPU-only model (sklearn) makes the image build fail. C – docs: the compute pool must already exist.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-ml/model-registry/container"
+  },
+  {
+   "id": "D2b-Q27",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "Which TWO arguments of Registry.log_model are REQUIRED? (Select 2)",
+   "options": [
+    "model_name",
+    "conda_dependencies",
+    "version_name",
+    "target_platforms",
+    "model"
+   ],
+   "answer": [
+    0,
+    4
+   ],
+   "explanation": "Correct model and model_name. version_name is generated automatically; target_platforms has a default (both platforms, in Container Runtime SPCS only); dependencies are optional (recommended for custom models).",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-ml/model-registry/overview"
+  },
+  {
+   "id": "D2b-Q28",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A data scientist logs a partitioned custom model and sets target_platforms=['SNOWPARK_CONTAINER_SERVICES']. What is the problem?",
+   "options": [
+    "Partitioned models cannot be logged to the registry",
+    "Nothing; this is the recommended setup",
+    "Partitioned models must use the WAREHOUSE target platform only",
+    "Partitioned models require GPU compute pools"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: Model Registry docs – partitioned models must use only WAREHOUSE. D, A, B – do not match the docs.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-ml/model-registry/overview"
+  },
+  {
+   "id": "D2b-Q29",
+   "objective": "2.5",
+   "type": "single",
+   "q": "In a service specification, which volume definition is INVALID?",
+   "options": [
+    "- name: logs\n  source: local",
+    "- name: data\n  source: block\n  size: 50Gi",
+    "- name: scratch\n  source: memory\n  size: 4Gi",
+    "- name: cache\n  source: memory"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D is invalid: a memory (and block) volume requires 'size'. C – valid memory. A – local doesn't need size. B – valid block (size in Gi).",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark-container-services/specification-reference"
+  },
+  {
+   "id": "D2b-Q30",
+   "objective": "2.5",
+   "type": "single",
+   "q": "A service container keeps restarting. Which call returns the last 50 log lines of the previously terminated container 'llm' in instance 0?",
+   "options": [
+    "SELECT SYSTEM$GET_SERVICE_LOGS('db.s.llm_svc', 0, 'llm', 50, TRUE)",
+    "SELECT * FROM TABLE(SERVICE_LOGS('llm'))",
+    "SHOW LOGS IN SERVICE db.s.llm_svc LIMIT 50",
+    "SELECT SYSTEM$GET_SERVICE_STATUS('db.s.llm_svc', 50)"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: SYSTEM$GET_SERVICE_LOGS(service, instance_id, container, [number of lines], [retrieve_previous_logs]); TRUE returns logs of the previous (crashed) container; MONITOR on the service is required. D – returns status, not logs. C, B – do not exist.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/system_get_service_logs"
+  },
+  {
+   "id": "D2b-Q34",
+   "objective": "2.5",
+   "type": "multi",
+   "q": "A model is deployed to SPCS with ingress enabled. An external client calls https://<ingress_url>/predict_proba and receives HTTP 404. Which TWO are plausible causes? (Select 2)",
+   "options": [
+    "The request body uses the dataframe_split format",
+    "The compute pool uses a CPU instance family",
+    "The path should be /predict-proba, because underscores in method names become hyphens",
+    "The query warehouse of the session is suspended",
+    "The client's role has not been granted the service role ALL_ENDPOINTS_USAGE (authorization failures return 404)"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: method names map to URL paths with underscores replaced by hyphens, and by default only the service owner can call the endpoint; other roles need the service role ALL_ENDPOINTS_USAGE. Authorization failures (invalid token, missing grant or route) all return 404. A – dataframe_split is the recommended payload format. B – CPU pools are valid for serving non-GPU models. D – HTTP calls to the SPCS endpoint do not depend on a session warehouse.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-ml/model-registry/container"
+  },
+  {
+   "id": "D2b-Q35",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A role AI_ETL creates and owns a task that runs AI_CLASSIFY on new rows from a stream using a user-managed warehouse. ALTER TASK ... RESUME fails with an insufficient-privileges error. Which privilege does AI_ETL most likely lack?",
+   "options": [
+    "OPERATE on the stream",
+    "The account-level EXECUTE TASK privilege",
+    "SNOWFLAKE.CORTEX_USER on the task",
+    "EXECUTE MANAGED TASK on the warehouse"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: the task owner role needs the global EXECUTE TASK privilege to run any tasks it owns (plus USAGE on the database, schema and warehouse). A – OPERATE is a privilege on tasks (to suspend/resume someone else's task), not on streams. C – CORTEX_USER is a database role granted to account roles, not to a task, and it doesn't control resuming tasks. D – EXECUTE MANAGED TASK is an account-level privilege needed only for serverless tasks, not a warehouse privilege.",
+   "source": "https://docs.snowflake.com/en/user-guide/tasks-intro"
+  },
+  {
+   "id": "D2b-Q36",
+   "objective": "2.4",
+   "type": "single",
+   "q": "A developer registers a Python UDF in a Snowpark session with session.udf.register(func=clean_text, name='clean_text') and uses it in a nightly task that prepares text for AI_EMBED. The next night the task fails with 'Unknown function CLEAN_TEXT'. What is the fix?",
+   "options": [
+    "Register the UDF with is_permanent=True and a stage_location so it is created once and persists beyond the session",
+    "Add the packages to the task with session.add_packages()",
+    "Grant USAGE on the task's warehouse to the UDF",
+    "Call the UDF through SNOWFLAKE.CORTEX.COMPLETE"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: without is_permanent, register/udf creates a temporary UDF that exists only in the current session; a permanent UDF needs is_permanent=True and a stage_location for its code and dependencies. B – packages affect dependency resolution, not the lifetime of the function. C – privileges are granted to roles, not to UDFs, and the error is that the function doesn't exist. D – COMPLETE calls an LLM; it cannot invoke a UDF.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowpark/python/creating-udfs"
+  },
+  {
+   "id": "D2b-Q37",
+   "objective": "2.3",
+   "type": "multi",
+   "q": "A client app calls a Cortex Agent with threads. The user asks 'Revenue for last year by month' and, while the first run is still streaming, sends a follow-up 'Also break it down by branch'. Which statements are TRUE? (Select 2)",
+   "options": [
+    "The conversation context is kept by the virtual warehouse that executes the Cortex Analyst SQL, so the follow-up automatically sees the first result",
+    "The follow-up should continue from the last successful assistant message (parent_message_id); continuing from an earlier assistant message forks the conversation, so the follow-up would not see the unfinished first question",
+    "The follow-up is injected into the running run and the agent merges both questions into one answer",
+    "To replace the in-flight run, the client can call POST /api/v2/cortex/agent/runs/{run_id}/cancel; partial output is saved to the thread and billed",
+    "parent_message_id must be set to the message_id of the follow-up user message"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D. Context lives in the thread (thread_id + parent_message_id), not in a warehouse (A) – the warehouse only executes generated SQL. Each agent:run is a separate run; a new message is not injected into a running one (C). parent_message_id = 0 for the first turn, then the message_id of the last successful ASSISTANT message (from the metadata event); a user message ID cannot be used (E). Continuing from any earlier assistant message creates a fork (branch). Cancel endpoint: 'Any partial output from the run will be saved to the thread and billed accordingly.' Cortex Analyst itself is stateless – it sees the text/SQL of the history, not previous results, and rewrites the follow-up into a standalone question.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-threads"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D2b-F01",
+   "objective": "2.3",
+   "front": "Role rules in the messages array for COMPLETE/AI_COMPLETE",
+   "back": "system: optional, max 1, must be first. user: after system or assistant. assistant: after user. The array is used with the third options argument (even an empty {})."
+  },
+  {
+   "id": "D2b-F02",
+   "objective": "2.3",
+   "front": "Legacy COMPLETE options and their defaults",
+   "back": "temperature 0–1 (default 0), top_p 0–1 (default 0), max_tokens (default 4096, max 8192), guardrails TRUE/FALSE (default FALSE, Cortex Guard), response_format (JSON schema as an OBJECT)."
+  },
+  {
+   "id": "D2b-F03",
+   "objective": "2.3",
+   "front": "Why does a multi-turn chat get more expensive every turn?",
+   "back": "The LLM is stateless – the whole history is sent again as input tokens. Fix: send the last N turns, summarize older ones, watch AI_COUNT_TOKENS and the context window."
+  },
+  {
+   "id": "D2b-F04",
+   "objective": "2.3",
+   "front": "Cortex Analyst – roles in messages for multi-turn",
+   "back": "'user' (questions, text only) and 'analyst' (previous answers with text and SQL). The last message must be 'user'. Analyst doesn't see the results of previous SQL."
+  },
+  {
+   "id": "D2b-F05",
+   "objective": "2.3",
+   "front": "Cortex Analyst REST endpoints",
+   "back": "POST /api/v2/cortex/analyst/message (generates SQL) and POST /api/v2/cortex/analyst/feedback (request_id, positive, feedback_message)."
+  },
+  {
+   "id": "D2b-F06",
+   "objective": "2.3",
+   "front": "How do you specify the semantic layer in a Cortex Analyst request?",
+   "back": "Exactly one of: semantic_view ('DB.SCHEMA.SV'), semantic_model_file ('@db.schema.stage/model.yaml'), semantic_model (YAML string), semantic_models (array – Analyst picks)."
+  },
+  {
+   "id": "D2b-F07",
+   "objective": "2.3",
+   "front": "Calling Cortex Analyst from SiS",
+   "back": "_snowflake.send_snow_api_request(\"POST\", \"/api/v2/cortex/analyst/message\", {}, {}, body, None, 50000) – method, path, headers, params, body, request_guid, timeout in ms (order per the quickstart). Response: resp['status'], json.loads(resp['content'])."
+  },
+  {
+   "id": "D2b-F08",
+   "objective": "2.3",
+   "front": "Python functions in snowflake.cortex and limitations",
+   "back": "complete, extract_answer, sentiment, summarize, translate + CompleteOptions. complete(model, prompt, options=..., stream=True → generator). The chat form (messages array) is NOT supported in ML Python or Snow CLI."
+  },
+  {
+   "id": "D2b-F09",
+   "objective": "2.3",
+   "front": "Snowpark DataFrame AI functions (snowflake.snowpark.functions)",
+   "back": "ai_complete, ai_classify, ai_filter, ai_agg, ai_similarity, ai_summarize_agg (+ prompt). E.g. df.with_column('c', ai_classify(col('t'), ['a','b']))."
+  },
+  {
+   "id": "D2b-F10",
+   "objective": "2.3",
+   "front": "Cortex Search from Python",
+   "back": "Root(session).databases['DB'].schemas['S'].cortex_search_services['SVC'].search(query='...', columns=['chunk'], filter={'@eq': {'lang':'cs'}}, limit=5). limit default 10, max 1000. Privileges: USAGE on the service + DB + schema."
+  },
+  {
+   "id": "D2b-F11",
+   "objective": "2.3",
+   "front": "Cortex Agents in SiS – runtime",
+   "back": "The Agents API is not supported in the Streamlit in Snowflake warehouse runtime → use the container runtime. (Cortex Analyst docs: SiS does not support streaming.)"
+  },
+  {
+   "id": "D2b-F12",
+   "objective": "2.3",
+   "front": "CREATE AGENT skeleton",
+   "back": "CREATE [OR REPLACE] AGENT db.s.name [COMMENT=...] [PROFILE='{\"display_name\":...}'] FROM SPECIFICATION $$ models: {orchestration: auto} / orchestration: {budget: {seconds, tokens}} / instructions: {response, orchestration, sample_questions} / tools: [- tool_spec: {type, name, description}] / tool_resources: {<name>: {...}} $$; Max spec 100,000 bytes."
+  },
+  {
+   "id": "D2b-F13",
+   "objective": "2.3",
+   "front": "tool_resources for cortex_search and cortex_analyst_text_to_sql",
+   "back": "cortex_search: search_service, max_results, filter, title_column, id_column (+ stage_path, relative_path_column). cortex_analyst_text_to_sql: semantic_view (+ execution_environment {type: warehouse, warehouse: X}). Key = tool name."
+  },
+  {
+   "id": "D2b-F14",
+   "objective": "2.3",
+   "front": "agent:run endpoints",
+   "back": "With an object: POST /api/v2/databases/{db}/schemas/{s}/agents/{name}:run (cannot change models/instructions/orchestration). Without an object: POST /api/v2/cortex/agent:run (everything in the body). Sync timeout 15 min, background up to 6 h; 1000 req/min per account."
+  },
+  {
+   "id": "D2b-F15",
+   "objective": "2.3",
+   "front": "Main agent:run SSE events",
+   "back": "response.status, response.thinking(.delta), response.text(.delta), response.text.annotation, response.tool_use, response.tool_result, response.table, response.chart, response (aggregate), metadata (message_id), error, done ([DONE])."
+  },
+  {
+   "id": "D2b-F16",
+   "objective": "2.3",
+   "front": "Snowflake Intelligence (CoWork) – agent visibility",
+   "back": "Object SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT (1 per account). ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT db.s.agent; GRANT USAGE ON SNOWFLAKE INTELLIGENCE ... TO ROLE PUBLIC. Without the object a user sees all agents with USAGE. Legacy: schema SNOWFLAKE_INTELLIGENCE.AGENTS (deprecated)."
+  },
+  {
+   "id": "D2b-F17",
+   "objective": "2.3",
+   "front": "DATA_AGENT_RUN",
+   "back": "SNOWFLAKE.CORTEX.DATA_AGENT_RUN('db.s.agent[!version]', '<request body JSON string>' [, create_thread_if_not_present BOOLEAN default FALSE]) → JSON string (TRY_PARSE_JSON). stream:true = error."
+  },
+  {
+   "id": "D2b-F18",
+   "objective": "2.3",
+   "front": "Threads – parent_message_id",
+   "back": "First message: parent_message_id = 0 and exactly one user message. Then: message_id of the last successful ASSISTANT message from the metadata event. Retention: 180 days without changes / 365 days from creation."
+  },
+  {
+   "id": "D2b-F19",
+   "objective": "2.4",
+   "front": "Stream + task skeleton for AI enrichment",
+   "back": "CREATE STREAM s ON TABLE t; CREATE TASK k WAREHOUSE=wh SCHEDULE='15 MINUTE' WHEN SYSTEM$STREAM_HAS_DATA('s') AS INSERT INTO out SELECT id, AI_CLASSIFY(txt, [...]) FROM s WHERE METADATA$ACTION='INSERT'; ALTER TASK k RESUME;"
+  },
+  {
+   "id": "D2b-F20",
+   "objective": "2.4",
+   "front": "Recommended warehouse size for AI functions",
+   "back": "Max MEDIUM – larger doesn't increase performance, only cost. Cost = tokens (input+output for generative, input only for embed) + warehouse."
+  },
+  {
+   "id": "D2b-F21",
+   "objective": "2.4",
+   "front": "AI_COMPLETE behavior on error",
+   "back": "Returns NULL, the multirow query continues. return_error_details = TRUE → OBJECT {value, error}. Legacy alternative: TRY_COMPLETE (NULL instead of an error)."
+  },
+  {
+   "id": "D2b-F22",
+   "objective": "2.4",
+   "front": "AI_EXTRACT and document errors",
+   "back": "With cross-region inference: error in the 'error' field, the statement continues. Without CRI: the whole statement fails. Limits: < 100 MB, 100 entity questions (table = 10), 125 pages without CRI / 1000 with CRI; 970 tokens/page."
+  },
+  {
+   "id": "D2b-F23",
+   "objective": "2.4",
+   "front": "AI functions in dynamic tables",
+   "back": "Since 9/2025 supported in SELECT for INCREMENTAL refresh. Unsupported construct → FULL refresh (AI for all rows). CREATE OR REPLACE discards results. Pattern: REFRESH_MODE = CUSTOM_INCREMENTAL, result into a VARIANT."
+  },
+  {
+   "id": "D2b-F24",
+   "objective": "2.4",
+   "front": "Stage for AI over files",
+   "back": "CREATE STAGE s ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE') DIRECTORY = (ENABLE = TRUE); CREATE STREAM fs ON STAGE s; after upload ALTER STAGE s REFRESH (without auto refresh)."
+  },
+  {
+   "id": "D2b-F25",
+   "objective": "2.4",
+   "front": "GET_PRESIGNED_URL – syntax and limits",
+   "back": "GET_PRESIGNED_URL(@stage, 'relative/path' [, expiration_s]). Default 3600 s, max 604800 s (7 days); only 3600 s for AWS_ROLE and OneLake. READ (internal) / USAGE (external). Requires SSE. A URL is created even for a non-existent file."
+  },
+  {
+   "id": "D2b-F26",
+   "objective": "2.4",
+   "front": "TO_FILE – forms and traps",
+   "back": "TO_FILE('@stage', 'path') | TO_FILE(file_url) | TO_FILE(metadata_object) → FILE. Traps: '@stage/' with a slash = 'Remote file not found'; FILE not in GROUP/ORDER BY; not in INSERT ... VALUES."
+  },
+  {
+   "id": "D2b-F27",
+   "objective": "2.4",
+   "front": "SPLIT_TEXT_RECURSIVE_CHARACTER",
+   "back": "SNOWFLAKE.CORTEX.SPLIT_TEXT_RECURSIVE_CHARACTER(text, 'none'|'markdown', chunk_size, [overlap], [separators]). chunk_size in CHARACTERS, overlap < chunk_size, default separators [\"\\n\\n\",\"\\n\",\" \",\"\"]. Returns an ARRAY → LATERAL FLATTEN."
+  },
+  {
+   "id": "D2b-F28",
+   "objective": "2.4",
+   "front": "Summary across many rows",
+   "back": "AI_AGG(expr, 'instruction') / AI_SUMMARIZE_AGG(expr) with GROUP BY – not limited by the context window. Not AI_COMPLETE over LISTAGG."
+  },
+  {
+   "id": "D2b-F29",
+   "objective": "2.5",
+   "front": "SPCS registry and repository URL",
+   "back": "Registry: <orgname>-<acctname>.registry.snowflakecomputing.com (underscores → hyphens). Repo: <registry>/<db>/<schema>/<repo>. In the spec: image: /db/schema/repo/image:tag. URL from SHOW IMAGE REPOSITORIES (repository_url)."
+  },
+  {
+   "id": "D2b-F30",
+   "objective": "2.5",
+   "front": "Pushing an image to Snowflake",
+   "back": "docker build --platform linux/amd64 -t img:v1 . ; snow spcs image-registry login (or docker login with a PAT); docker tag img:v1 <repo_url>/img:v1; docker push <repo_url>/img:v1. Privileges: WRITE on the repo (push), READ (pull/service)."
+  },
+  {
+   "id": "D2b-F31",
+   "objective": "2.5",
+   "front": "CREATE COMPUTE POOL – required and defaults",
+   "back": "Required: MIN_NODES (>0), MAX_NODES, INSTANCE_FAMILY. Defaults: AUTO_RESUME TRUE, INITIALLY_SUSPENDED FALSE, AUTO_SUSPEND_SECS 3600 (0 = never). Privilege CREATE COMPUTE POOL ON ACCOUNT. Name unique in the account."
+  },
+  {
+   "id": "D2b-F32",
+   "objective": "2.5",
+   "front": "GPU instance families (AWS)",
+   "back": "GPU_NV_S: 6 vCPU, 1× A10G 24 GB. GPU_NV_M: 44 vCPU, 4× A10G. GPU_NV_L: 92 vCPU, 8× A100. Newer: GPU_L40S_G1_*, GPU_R4K_G1_*, GPU_R6K_G1_*. CPU: CPU_X64_XS/S/M/SL/L, HIGHMEM_X64_S/M/L (previous gen), GEN_X64_G2_*. Availability: SHOW COMPUTE POOL INSTANCE FAMILIES."
+  },
+  {
+   "id": "D2b-F33",
+   "objective": "2.5",
+   "front": "Volume types in the SPCS spec",
+   "back": "local (shared within an instance), memory (RAM, size required), block (size required, Gi), stage (stageConfig.name: '@stage'; the old form source: \"@stage\" is deprecated). uid/gid only for stage."
+  },
+  {
+   "id": "D2b-F34",
+   "objective": "2.5",
+   "front": "Endpoint in the spec and public access",
+   "back": "endpoints: - name, port (or portRange only TCP + non-public), public (default false), protocol HTTP (default) | TCP. public: true → BIND SERVICE ENDPOINT ON ACCOUNT + the user needs a service role; ingress_url from SHOW ENDPOINTS IN SERVICE."
+  },
+  {
+   "id": "D2b-F35",
+   "objective": "2.5",
+   "front": "CREATE SERVICE vs EXECUTE JOB SERVICE",
+   "back": "CREATE SERVICE: long-running, MIN_INSTANCES default 1, MAX_INSTANCES default = MIN, no OR REPLACE (upgrade via ALTER SERVICE ... FROM SPECIFICATION). EXECUTE JOB SERVICE: runs to completion, ASYNC default FALSE, REPLICAS default 1, metadata 30 days."
+  },
+  {
+   "id": "D2b-F36",
+   "objective": "2.5",
+   "front": "Privileges for CREATE SERVICE",
+   "back": "CREATE SERVICE on the schema, USAGE on the compute pool, READ on the stage with the spec, READ on the image repo, BIND SERVICE ENDPOINT ON ACCOUNT (public endpoints only), USAGE on the external access integration (egress)."
+  },
+  {
+   "id": "D2b-F37",
+   "objective": "2.5",
+   "front": "Service function",
+   "back": "CREATE FUNCTION f(x VARCHAR) RETURNS VARCHAR SERVICE = svc ENDPOINT = api AS '/path'; Data as JSON {\"data\": [[idx, ...]]}. ALTER FUNCTION ... SET MAX_BATCH_ROWS = n. The function owner needs the service role (svc!all_endpoints_usage), the caller needs USAGE on the function."
+  },
+  {
+   "id": "D2b-F38",
+   "objective": "2.5",
+   "front": "SYSTEM$GET_SERVICE_LOGS",
+   "back": "SYSTEM$GET_SERVICE_LOGS('svc', instance_id (from 0), 'container' [, last N lines] [, retrieve_previous_logs]). Requires MONITOR on the service. Status: SHOW SERVICE CONTAINERS IN SERVICE / SYSTEM$GET_SERVICE_STATUS."
+  },
+  {
+   "id": "D2b-F39",
+   "objective": "2.5",
+   "front": "Model Registry – log_model",
+   "back": "reg = Registry(session=session, database_name='ML', schema_name='REG'); mv = reg.log_model(model, model_name='m', version_name='v1', sample_input_data=X, conda_dependencies=[...], target_platforms=['WAREHOUSE','SNOWPARK_CONTAINER_SERVICES']). Only model + model_name are required. Partitioned → WAREHOUSE only."
+  },
+  {
+   "id": "D2b-F40",
+   "objective": "2.5",
+   "front": "Inference from the Model Registry",
+   "back": "Warehouse: mv.run(df, function_name='predict'); SQL MODEL(db.s.m)!predict(...). SPCS: mv.create_service(service_name, service_compute_pool, ingress_enabled, gpu_requests, max_instances) → mv.run(df, function_name='predict', service_name='svc'); SQL svc!predict(...). Batch job: EXECUTE INFERENCE JOB SERVICE."
+  },
+  {
+   "id": "D2b-F44",
+   "objective": "2.4",
+   "front": "Task privileges",
+   "back": "Task owner role: account-level EXECUTE TASK (run owned tasks); EXECUTE MANAGED TASK only for serverless tasks; USAGE on DB, schema, (user-managed) warehouse. OPERATE on the task to suspend/resume it. New task = suspended → ALTER TASK ... RESUME."
+  },
+  {
+   "id": "D2b-F45",
+   "objective": "2.4",
+   "front": "Snowpark Python UDF – temporary vs permanent",
+   "back": "session.udf.register(...) / @udf without is_permanent = temporary, current session only. Permanent: is_permanent=True + stage_location='@stage' (code and deps uploaded, resolved once). Packages: session.add_packages(...) or packages=[...] on the UDF (overrides session level)."
+  },
+  {
+   "id": "D2b-F46",
+   "objective": "2.3",
+   "front": "Agent: follow-up sent while the previous run is still running",
+   "back": "Every agent:run = separate run, nothing is injected. Context = thread, not warehouse. parent_message_id = last successful ASSISTANT message; older one = fork (doesn't see the unfinished question). Cancel: POST /api/v2/cortex/agent/runs/{run_id}/cancel → partial output saved to thread and billed; its assistant_message_id can be the next parent. Failed turn → continue from last successful assistant message."
+  }
+ ]
+}

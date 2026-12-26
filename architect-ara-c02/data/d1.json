@@ -1,0 +1,956 @@
+{
+ "domain": "D1",
+ "title": "Accounts and Security",
+ "weight": 27,
+ "questions": [
+  {
+   "id": "D1-Q01",
+   "objective": "1.1",
+   "type": "single",
+   "q": "An account has TIMEZONE = 'UTC' set with ALTER ACCOUNT. The user JSMITH has TIMEZONE = 'Europe/Prague' set with ALTER USER. A BI tool connects as JSMITH and immediately runs ALTER SESSION SET TIMEZONE = 'America/New_York'. Which time zone is used by queries in that BI session?",
+   "options": [
+    "UTC, because account-level values always override user and session values",
+    "Europe/Prague, because a user-level value cannot be overridden by the session",
+    "America/New_York, because session parameters cascade account → user → session and the most specific level wins",
+    "The ALTER SESSION statement fails because the parameter is already set at user level"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: session parameters cascade from account to user to session; the account value is the default for users, the user value is the default for the user's sessions, and ALTER SESSION overrides both. A reverses the precedence. B is wrong: users can always override session parameters for their own session. D: there is no conflict error; setting a value at a lower level is the normal override mechanism.",
+   "source": "https://docs.snowflake.com/en/sql-reference/parameters"
+  },
+  {
+   "id": "D1-Q02",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A shared virtual warehouse BI_WH is used by an ETL service user and by 200 analysts. Requirements: 1. ETL statements may run up to 2 hours. 2. Analyst statements must be cancelled after 15 minutes. 3. No new warehouse may be created. Which configuration meets the requirements?",
+   "options": [
+    "Set STATEMENT_TIMEOUT_IN_SECONDS = 7200 on the ETL user and 900 on the analyst users (or on an account default of 900 with the ETL user overriding it), and leave the warehouse value at its default",
+    "Set STATEMENT_TIMEOUT_IN_SECONDS = 900 on BI_WH and 7200 on the ETL user",
+    "Set STATEMENT_TIMEOUT_IN_SECONDS = 900 at account level; account-level values cannot be overridden, so add a resource monitor for the ETL user",
+    "Create a resource monitor on BI_WH with a 2-hour credit quota and a 15-minute suspend trigger"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: STATEMENT_TIMEOUT_IN_SECONDS is both a session parameter (account → user → session) and a warehouse parameter, so per-user values give different limits on the same warehouse. B fails requirement 1: when the parameter is set on both the warehouse and the session, the lower value is enforced, so ETL would still be cut at 900 s. C is wrong: session parameters set at account level are only defaults and can be overridden per user; resource monitors don't limit statement duration. D: resource monitors work on credits, not on individual statement runtime.",
+   "source": "https://docs.snowflake.com/en/sql-reference/parameters"
+  },
+  {
+   "id": "D1-Q03",
+   "objective": "1.1",
+   "type": "multi",
+   "q": "A company runs everything in AWS eu-central-1. The healthcare division stores PHI and must sign a BAA with Snowflake. The marketing division wants the lowest possible cost and needs only a few de-identified, aggregated healthcare metrics. Which TWO actions meet these requirements? (Select TWO)",
+   "options": [
+    "Run both divisions in a single Business Critical account and separate them with databases and roles",
+    "Create a Business Critical account for healthcare and an Enterprise account for marketing in the same organization",
+    "Enable AWS PrivateLink on the marketing Enterprise account to protect the PHI",
+    "Replicate the PHI database nightly to the marketing account and mask it there",
+    "Share a secure view with the de-identified aggregates from the healthcare account to the marketing account using Secure Data Sharing"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: PHI/HIPAA support needs Business Critical, but only the healthcare workload needs it, so separate accounts let marketing stay on cheaper Enterprise; same-region accounts can share a secure view of de-identified aggregates without copying data. A makes marketing pay Business Critical prices. C: PrivateLink needs Business Critical and protects network paths, not PHI in another account. D copies raw PHI into a less protected account and adds storage and replication cost.",
+   "source": "https://docs.snowflake.com/en/user-guide/intro-editions"
+  },
+  {
+   "id": "D1-Q04",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A global company has 40 Snowflake accounts. The central governance team must: 1. Query tag assignments across ALL accounts from one place. 2. Create and drop accounts. 3. Avoid depending on the ORGADMIN role, which is being phased out. Which design should the Architect use?",
+   "options": [
+    "Use ORGADMIN in the main production account and query SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES",
+    "Create a replication group that replicates the SNOWFLAKE database of every account into one hub account",
+    "Convert the main production account into the organization account with ALTER ACCOUNT and use ACCOUNTADMIN",
+    "Create an organization account (Enterprise or higher) and use the GLOBALORGADMIN role with the premium ORGANIZATION_USAGE views such as TAG_REFERENCES"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: the organization account is the single account for org-level administration; GLOBALORGADMIN exists only there, manages the account lifecycle and can use premium ORGANIZATION_USAGE views (e.g. TAG_REFERENCES) that give org-wide data. A: ACCOUNT_USAGE covers only one account, and ORGADMIN is being phased out. B: the shared SNOWFLAKE database can't be replicated that way. C: an existing account can't be converted into the organization account; it must be created with CREATE ORGANIZATION ACCOUNT.",
+   "source": "https://docs.snowflake.com/en/user-guide/organization-accounts"
+  },
+  {
+   "id": "D1-Q05",
+   "objective": "1.1",
+   "type": "single",
+   "q": "A regulator requires that production has different administrators and a stricter network policy than development. Developers need production-like data refreshed weekly, with PII masked. Which design meets the requirements with the LEAST data movement?",
+   "options": [
+    "One account with PROD_ and DEV_ databases; clone the production database into DEV_ weekly",
+    "Separate PROD and DEV accounts in the same organization and region; PROD shares secure views over masked data with DEV through Secure Data Sharing",
+    "Separate PROD and DEV accounts; give the development team ACCOUNTADMIN in PROD so they can export the data weekly",
+    "One account; apply user-level network policies to developers and grant them the SYSADMIN role"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: separate accounts give a hard boundary for admins, network and authentication policies; Secure Data Sharing inside the same region moves no data and the provider controls masking. A and D keep one account, so admins and account-level policies are shared, which fails the regulator's requirement. C breaks the separation of administrators by granting ACCOUNTADMIN in PROD.",
+   "source": "https://docs.snowflake.com/en/user-guide/organization-accounts"
+  },
+  {
+   "id": "D1-Q06",
+   "objective": "1.1",
+   "type": "single",
+   "q": "The account network policy CORP allows only the corporate VPN range. The service user ETL_SVC has a user-level network policy NAT_ONLY that allows only the cloud NAT gateway IP. ETL_SVC tries to log in from the corporate VPN. What happens?",
+   "options": [
+    "The login is denied because the user-level network policy overrides the account-level policy for that user",
+    "The login succeeds because the account and user policies are merged into one allowed list",
+    "The login succeeds because the account-level policy takes precedence over user-level policies",
+    "The login is denied because network policies can't be assigned to TYPE = SERVICE users"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: activation levels follow 'most specific wins': security integration > user > account. For ETL_SVC only NAT_ONLY is evaluated, and the VPN IP isn't in it. B: policies at different levels are not merged. C reverses the precedence. D: network policies can be set on any user, and service users often need one (e.g. for PATs).",
+   "source": "https://docs.snowflake.com/en/user-guide/network-policies"
+  },
+  {
+   "id": "D1-Q07",
+   "objective": "1.1",
+   "type": "multi",
+   "q": "An Architect designs disaster recovery between two Business Critical accounts in different regions. Requirements: 1. Users, roles and network policies must be the same in both accounts without manual scripts. 2. After failover, BI tools must reconnect without changing their connection URL. Which TWO features should be used? (Select TWO)",
+   "options": [
+    "A failover group that includes USERS, ROLES, NETWORK POLICIES and the databases",
+    "Secure Data Sharing of the SNOWFLAKE database to the secondary account",
+    "Zero-copy cloning of the databases into the secondary account",
+    "Client Redirect with a connection object whose URL the BI tools use",
+    "Account parameters inherited automatically from the organization account"
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct A and D: failover groups (Business Critical+) replicate account objects such as users, roles and network policies together with databases and can be promoted; Client Redirect sends clients using the connection URL to whichever account is primary. B: the SNOWFLAKE database can't be shared that way and doesn't carry your users/roles. C: cloning works only inside one account. E: parameters don't inherit between accounts in an organization.",
+   "source": "https://docs.snowflake.com/en/user-guide/account-replication-intro"
+  },
+  {
+   "id": "D1-Q08",
+   "objective": "1.1",
+   "type": "single",
+   "q": "Security asks that TYPE = SERVICE users must never sign in through Snowsight. The Architect proposes an authentication policy with CLIENT_TYPES = ('DRIVERS') applied to all service users. Which statement about this design is accurate?",
+   "options": [
+    "CLIENT_TYPES is a hard security boundary that also blocks the SQL API and other REST APIs",
+    "CLIENT_TYPES can only be set in an account-level authentication policy, not for a group of users",
+    "CLIENT_TYPES is a best-effort control and doesn't restrict REST APIs; it should be combined with TYPE = SERVICE users and non-interactive methods such as key pair or WIF",
+    "CLIENT_TYPES must always include SNOWFLAKE_UI, otherwise the policy can't be created"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the docs call CLIENT_TYPES a best-effort method that shouldn't be the only control for a security boundary, and it doesn't restrict the REST APIs. Service users have no password and use key pair, OAuth, WIF or PATs. A overstates the control. B: authentication policies can be set on users or targeted at service users. D: SNOWFLAKE_UI is needed only when MFA_ENROLLMENT requires enrollment (it happens in Snowsight).",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-authentication-policy"
+  },
+  {
+   "id": "D1-Q09",
+   "objective": "1.1",
+   "type": "single",
+   "q": "On an Enterprise account, compliance requires every permanent table to keep at least 7 days of Time Travel, even if a developer sets DATA_RETENTION_TIME_IN_DAYS = 0 on a table. Which configuration meets this?",
+   "options": [
+    "ALTER ACCOUNT SET DATA_RETENTION_TIME_IN_DAYS = 7",
+    "ALTER ACCOUNT SET MIN_DATA_RETENTION_TIME_IN_DAYS = 7",
+    "Set DATA_RETENTION_TIME_IN_DAYS = 7 on each database and revoke ALTER TABLE from developers",
+    "Rely on Fail-safe, which keeps 7 days of history for permanent tables"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: MIN_DATA_RETENTION_TIME_IN_DAYS is an account parameter that sets a floor; effective retention is the maximum of the object's value and the minimum (0–90 on Enterprise+). A is only a default that developers can lower on schemas or tables. C doesn't stop new objects with a lower value and is operationally fragile. D: Fail-safe isn't user-accessible Time Travel; only Snowflake Support can recover from it.",
+   "source": "https://docs.snowflake.com/en/sql-reference/parameters"
+  },
+  {
+   "id": "D1-Q10",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An Enterprise account has 300 tables in 8 databases. Requirements: 1. New tables must be scanned for sensitive data automatically. 2. Columns classified as NAME or NATIONAL_IDENTIFIER must be labelled 'Highly Confidential'. 3. Those columns must be masked by role without assigning a policy to each column. Which architecture should be used?",
+   "options": [
+    "Schedule a task that calls SYSTEM$CLASSIFY with {'auto_tag': true} on every table, then attach a masking policy to SNOWFLAKE.CORE.SEMANTIC_CATEGORY",
+    "Assign a classification profile with auto_tag to each database, then attach a masking policy to SNOWFLAKE.CORE.PRIVACY_CATEGORY",
+    "Assign a classification profile to each database and create a row access policy that reads SNOWFLAKE.CORE.PRIVACY_CATEGORY",
+    "Create a classification profile with auto_tag and a column_tag_map that maps NAME and NATIONAL_IDENTIFIER to a user-defined tag, assign it to each database, and attach a masking policy to that user-defined tag"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: a classification profile assigned to a database classifies new tables automatically; column_tag_map maps semantic categories to your own tag and value, and tag-based masking on that tag protects matching columns. A and B: a masking policy can't be assigned to a system tag, and a task over SYSTEM$CLASSIFY is manual plumbing. C: row access policies filter rows; the requirement is column masking.",
+   "source": "https://docs.snowflake.com/en/user-guide/classify-auto"
+  },
+  {
+   "id": "D1-Q11",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Column CRM.CUSTOMERS.EMAIL has the tag GOV.TAGS.PII, and that tag has the masking policy MASK_A for STRING. A data steward also assigns masking policy MASK_B directly to the EMAIL column. Which policy is applied at query time?",
+   "options": [
+    "MASK_B, because a directly assigned masking policy takes precedence over a tag-based masking policy",
+    "MASK_A, because tag-based policies take precedence over direct assignments",
+    "Both, MASK_A is applied to the output of MASK_B",
+    "Neither; the query fails because a column can't have two masking policies"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: per the docs, 'the directly assigned masking policy takes precedence over the masking policy assigned to the tag'. B reverses the rule. C: masking policies are not chained. D: the setup is valid; Snowflake resolves the conflict by precedence, not with an error.",
+   "source": "https://docs.snowflake.com/en/user-guide/tag-based-masking-policies"
+  },
+  {
+   "id": "D1-Q12",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "User ANA has primary role ANALYST and runs USE SECONDARY ROLES ALL. Role DEV_ROLE is granted to ANA. DEV_ROLE has CREATE TABLE on schema SANDBOX.WORK and SELECT on table SANDBOX.WORK.T1; ANALYST has neither. Which TWO statements are true? (Select TWO)",
+   "options": [
+    "CREATE TABLE SANDBOX.WORK.T2 succeeds and T2 is owned by DEV_ROLE",
+    "CREATE TABLE SANDBOX.WORK.T2 succeeds and T2 is owned by ANALYST",
+    "CREATE TABLE SANDBOX.WORK.T2 fails because CREATE authorization comes from the primary role only",
+    "SELECT * FROM SANDBOX.WORK.T1 fails because secondary roles only authorize DDL",
+    "SELECT * FROM SANDBOX.WORK.T1 succeeds because privileges of any active secondary role authorize non-CREATE actions"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Correct C and E: CREATE <object> is authorized only by the primary role (and its hierarchy), and the new object would be owned by the primary role; every other action can be authorized by privileges of any active primary or secondary role. A and B assume the CREATE succeeds. D is the reverse: secondary roles authorize queries and DML/DDL on objects they own, just not CREATE.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-overview"
+  },
+  {
+   "id": "D1-Q13",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An analyst wants to share one Streamlit app with one colleague without creating a new role. The analyst's role owns the app and runs GRANT USAGE ON STREAMLIT db.apps.sales_app TO USER pat. Pat also has USAGE on the database and schema through a role. Pat's DEFAULT_SECONDARY_ROLES is empty and Pat never runs USE SECONDARY ROLES. Pat can't open the app. Why?",
+   "options": [
+    "Streamlit apps can't be granted directly to users",
+    "Privileges granted directly to a user are effective only when the user has all secondary roles enabled",
+    "Opening a Streamlit app also requires the EMBED privilege",
+    "OWNERSHIP of the app must be granted to the user"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: UBAC grants count only when the user has all secondary roles active (USE SECONDARY ROLES ALL or DEFAULT_SECONDARY_ROLES = ('ALL')). A is wrong: the GRANT ... TO USER docs show exactly this Streamlit example. C: EMBED is only for generating embed URLs. D: OWNERSHIP (and CREATE) can't be granted to users, and it isn't needed to view an app.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/grant-privilege-user"
+  },
+  {
+   "id": "D1-Q14",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A provider shares database SALES with one consumer account through a single share. In the consumer account, three internal teams must see different subsets of the shared schemas, and the consumer admin must control which team gets which subset. Which design should the provider use?",
+   "options": [
+    "Grant three provider account roles to the share",
+    "Create one secure view per team that filters with CURRENT_ROLE() and share them",
+    "Create three database roles in SALES, grant each subset to one database role, grant the database roles to the share; the consumer grants them to its own account roles",
+    "Grant IMPORTED PRIVILEGES on individual schemas to each consumer team"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: database roles can be granted to a share, and the consumer then maps each database role to its own account roles, so one share serves several groups. A: account roles can't be granted to shares. B: in shared views CURRENT_ROLE() returns NULL in the consumer, so role filtering doesn't work (use CURRENT_ACCOUNT or database roles). D: IMPORTED PRIVILEGES is granted by the consumer on the whole imported database, not per schema by the provider.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-considerations"
+  },
+  {
+   "id": "D1-Q15",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Data engineers create tables in schema FIN.MART. Security policy says only the central security team may decide who can query those tables; engineers must not be able to grant SELECT on tables they created. Which design meets this with the LEAST operational effort?",
+   "options": [
+    "A task that runs every hour and transfers ownership of new tables to SECURITYADMIN",
+    "Database-level future grants that give SELECT to every analyst role",
+    "Grant MANAGE GRANTS to the data engineer role so grants are audited centrally",
+    "Make FIN.MART a managed access schema owned by the security team's role"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: in a managed access schema object owners lose the right to grant; only the schema owner or a role with MANAGE GRANTS can grant privileges on objects in it. A is fragile and leaves a window before the transfer. B grants access automatically, which is the opposite of central decisions. C gives engineers the power to grant anything in the account.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-considerations"
+  },
+  {
+   "id": "D1-Q16",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "An Architect designs RBAC for a data mesh. Requirements: 1. Each domain database owner manages read and read-write privilege sets without account-level privileges. 2. Business users receive roles that match their job function. 3. ACCOUNTADMIN must be able to manage every object created by custom roles. Which TWO actions meet the requirements? (Select TWO)",
+   "options": [
+    "Create database roles such as SALES.RO and SALES.RW as access roles and grant them to functional account roles",
+    "Grant the top-level functional roles to SYSADMIN",
+    "Grant functional account roles to the database roles to build the hierarchy",
+    "Grant the access roles to PUBLIC so every functional role inherits them",
+    "Let users activate database roles directly with USE ROLE"
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explanation": "Correct A and B: database roles live inside the database, so the database owner manages them (1), and they are granted to functional account roles that map to job functions (2); custom role hierarchies rolled up to SYSADMIN (and so ACCOUNTADMIN) make objects manageable from the top (3). C: account roles can't be granted to database roles. D gives everyone everything. E: database roles can't be activated in a session.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-access-control-considerations"
+  },
+  {
+   "id": "D1-Q17",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A hospital shares a patient-visit table with a pharmaceutical partner. Requirements: 1. The partner may only see results that aggregate at least 10 patients. 2. Groups smaller than 10 must not make the whole query fail. Which control meets both requirements?",
+   "options": [
+    "An aggregation policy that returns AGGREGATION_CONSTRAINT(MIN_GROUP_SIZE => 10)",
+    "A projection policy with PROJECTION_CONSTRAINT(ALLOW => false) on PATIENT_ID",
+    "A row access policy that returns FALSE for rows belonging to small groups",
+    "A masking policy that returns NULL when COUNT(*) is below 10"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: an aggregation policy forces aggregation into groups of at least MIN_GROUP_SIZE; undersized groups go into a remainder group (NULL key), so the query still returns. B only stops PATIENT_ID from being output and doesn't force aggregation. C: a row access policy evaluates each row and can't know group sizes. D: masking policies work per value and can't evaluate aggregates.",
+   "source": "https://docs.snowflake.com/en/user-guide/aggregation-policies"
+  },
+  {
+   "id": "D1-Q18",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "A retailer shares a CUSTOMERS table with an advertising partner. Requirements: 1. The partner may use the table only by joining it to their own data, and only on HASHED_EMAIL. 2. The partner must never get HASHED_EMAIL values in query output, but may still filter on it. Which TWO policies meet the requirements? (Select TWO)",
+   "options": [
+    "An aggregation policy with MIN_GROUP_SIZE => 50",
+    "A masking policy that applies SHA2 to HASHED_EMAIL for the partner",
+    "A row access policy based on CURRENT_ACCOUNT()",
+    "A join policy with JOIN_CONSTRAINT(JOIN_REQUIRED => TRUE) and ALLOWED JOIN KEYS (hashed_email)",
+    "A projection policy with PROJECTION_CONSTRAINT(ALLOW => false) on HASHED_EMAIL"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct D and E: a join policy requires queries to join the table, and ALLOWED JOIN KEYS restricts the join columns; a projection policy blocks the column from the output while still allowing WHERE and JOIN on it. A forces aggregation, which isn't required. B would still output a (re-hashed) value. C filters rows by account and doesn't enforce joins or hide a column.",
+   "source": "https://docs.snowflake.com/en/user-guide/join-policies"
+  },
+  {
+   "id": "D1-Q19",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A provider must share a view without exposing its SQL definition. Which statement about secure views is correct?",
+   "options": [
+    "Secure views are only needed for materialized views; regular views never expose their definition",
+    "Secure views hide the definition from non-owners and skip optimizations that could expose hidden rows, so they can run slower than regular views",
+    "In a shared secure view, CURRENT_ROLE() returns the consumer's active role and can be used for row filtering",
+    "In the consumer account, ACCOUNTADMIN can see the view text with GET_DDL"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: secure views hide the definition (SHOW VIEWS, GET_DDL, INFORMATION_SCHEMA) and don't use optimizations that could leak data, which can make them slower. A: regular view definitions are visible to users with access. C: CURRENT_ROLE() and CURRENT_USER() return NULL in shared views; use CURRENT_ACCOUNT(). D: consumers can't see the definition of a shared secure view.",
+   "source": "https://docs.snowflake.com/en/user-guide/views-secure"
+  },
+  {
+   "id": "D1-Q20",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "An Architect reviews a list of requirements for a new account. Which TWO requirements force Business Critical edition rather than Enterprise? (Select TWO)",
+   "options": [
+    "Mask the SSN column for every role except HR",
+    "The bank must be able to revoke Snowflake's ability to decrypt its data with its own key",
+    "Keep 90 days of Time Travel on the finance database",
+    "All traffic to Snowflake must go through AWS PrivateLink",
+    "New tables must be classified automatically for PII"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: Tri-Secret Secure (customer-managed key) and private connectivity (PrivateLink) need Business Critical or higher. A (column-level security), C (extended Time Travel up to 90 days) and E (classification) are all available in Enterprise edition.",
+   "source": "https://docs.snowflake.com/en/user-guide/intro-editions"
+  },
+  {
+   "id": "D1-Q21",
+   "objective": "1.2",
+   "type": "multi",
+   "q": "A data team needs data quality monitoring on SALES.ORDERS. Requirements: 1. Alert when a daily load is unusually small, without hand-tuned thresholds. 2. Check that CUSTOMER_ID has no NULLs, but only compute the check when the table changes, to minimize cost. Which TWO actions meet the requirements? (Select TWO)",
+   "options": [
+    "Schedule the Snowsight Data Profile to run nightly and compare results",
+    "Associate SNOWFLAKE.CORE.ROW_COUNT with the table with ANOMALY_DETECTION = TRUE",
+    "Set DATA_METRIC_SCHEDULE = '1 MINUTE' on the table",
+    "Set DATA_METRIC_SCHEDULE = 'TRIGGER_ON_CHANGES' and add SNOWFLAKE.CORE.NULL_COUNT ON (customer_id) with EXPECTATION (VALUE = 0)",
+    "Create a stream on the table and a task that compares COUNT(*) with a fixed threshold on a warehouse"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct B and D: anomaly detection on ROW_COUNT (volume) learns the expected range from history; TRIGGER_ON_CHANGES runs DMFs only after DML changes, and an expectation turns NULL_COUNT into a pass/fail check. A: the data profile is an on-demand UI view, not a scheduled check. C runs every minute and costs more. E needs a hand-tuned threshold and custom plumbing.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-quality-anomaly"
+  },
+  {
+   "id": "D1-Q22",
+   "objective": "1.2",
+   "type": "single",
+   "q": "An Architect wants to attach DMFs to the hybrid table ORDERS_OLTP and to a table in a database imported from a provider's share. What is correct?",
+   "options": [
+    "Both are supported on Enterprise edition",
+    "The hybrid table is supported; the shared table is not",
+    "The shared table is supported if the consumer has IMPORTED PRIVILEGES; the hybrid table is not",
+    "Neither is supported; DMFs can't be set on hybrid tables or on shared objects, so monitor a copy (for example a dynamic table) in the consumer account"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: the docs list hybrid tables and streams as unsupported, and DMFs can't be set on shared objects or granted to shares. A, B and C each claim support for at least one of the unsupported objects.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-quality-intro"
+  },
+  {
+   "id": "D1-Q23",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A developer role has CREATE STREAMLIT on the schema, USAGE on the database, schema and warehouse, and READ on the source stage. Deploying a Streamlit app on the container runtime fails, and the app also can't install packages from PyPI. Which grants are missing?",
+   "options": [
+    "USAGE on the compute pool and USAGE on an external access integration that allows PyPI",
+    "CREATE COMPUTE POOL on the account and OWNERSHIP of the warehouse",
+    "EMBED on the Streamlit app",
+    "READ on a secret holding PyPI credentials, which is required for both runtimes"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: container-runtime apps need USAGE on the compute pool, and installing packages from an external index such as PyPI needs USAGE on an external access integration. B: creating a pool isn't required to use one, and warehouse ownership isn't needed. C: EMBED is only for embedding. D: secrets apply only to warehouse runtimes, and public PyPI needs no credentials.",
+   "source": "https://docs.snowflake.com/en/developer-guide/streamlit/object-management/privileges"
+  },
+  {
+   "id": "D1-Q24",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A team needs to edit SQL and Python files together in Snowsight. Analysts should view the files but not change them. Access to the files must not give access to the data the code reads. Which design meets the requirements?",
+   "options": [
+    "Each engineer shares their private workspace with GRANT USAGE ON WORKSPACE ... TO USER",
+    "Create a shared workspace in a schema (CREATE WORKSPACE privilege), grant WRITE to the engineers' role and READ to the analysts' role; queries run with each user's own privileges",
+    "Grant OWNERSHIP of one workspace to both the engineer and analyst roles",
+    "Store the files in each user's personal database and grant SELECT on it"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: shared workspaces are RBAC schema objects with READ (view), WRITE (edit, includes READ) and OWNERSHIP; file access doesn't grant data access because users run queries with their own privileges. A: private workspaces live in the personal database and can't be converted; you copy files into a shared workspace. C: only one role can own a workspace. D: personal databases aren't shared that way, and SELECT doesn't apply to files.",
+   "source": "https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces-shared"
+  },
+  {
+   "id": "D1-Q25",
+   "objective": "1.2",
+   "type": "single",
+   "q": "Data engineers must load from s3://corp-landing/ only. No AWS keys may appear in SQL, and nobody may create a stage that points to another bucket. Which design meets the requirements?",
+   "options": [
+    "Create stages with CREDENTIALS = (AWS_KEY_ID ...) and restrict the bucket with a network policy",
+    "Create an external volume with STORAGE_ALLOWED_LOCATIONS and use it in the stage",
+    "Create a storage integration with STORAGE_ALLOWED_LOCATIONS = ('s3://corp-landing/'), grant USAGE on it to the engineers, and set REQUIRE_STORAGE_INTEGRATION_FOR_STAGE_CREATION = TRUE",
+    "Create an external access integration with an EGRESS network rule for the bucket"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: a storage integration holds the IAM role (no keys in SQL), STORAGE_ALLOWED_LOCATIONS limits where stages can point, and REQUIRE_STORAGE_INTEGRATION_FOR_STAGE_CREATION blocks stages created without an integration. A puts keys in SQL, and network policies control inbound traffic, not bucket targets. B: external volumes are for Iceberg tables, not stages. D: external access integrations are for UDF/procedure egress, not stages.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-s3-config-storage-integration"
+  },
+  {
+   "id": "D1-Q26",
+   "objective": "1.2",
+   "type": "single",
+   "q": "A masking policy shows clear values only when CURRENT_ROLE() = 'PII_READER'. Data stewards get PII_READER through their functional role DATA_STEWARD (DATA_STEWARD inherits PII_READER), but they still see masked values. What is the BEST fix?",
+   "options": [
+    "Grant PII_READER to PUBLIC",
+    "Change the condition to CURRENT_USER() IN (...) with a list of steward users",
+    "Change the condition to INVOKER_ROLE() = 'PII_READER'",
+    "Change the condition to IS_ROLE_IN_SESSION('PII_READER'), which checks the active primary and secondary role hierarchy"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: CURRENT_ROLE() returns only the primary role name; IS_ROLE_IN_SESSION returns TRUE if any active primary or secondary role inherits the specified role, and Snowflake recommends it for policies that must evaluate the role hierarchy. A exposes PII to everyone. B hard-codes users and bypasses RBAC. C also compares a single role name and doesn't evaluate inheritance.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/is_role_in_session"
+  },
+  {
+   "id": "D1-Q27",
+   "objective": "1.3",
+   "type": "single",
+   "q": "A Business Critical customer wants to enable Tri-Secret Secure with the self-service procedure. Which sequence is correct?",
+   "options": [
+    "SYSTEM$REGISTER_CMK_INFO → wait 72 hours → SYSTEM$GET_CMK_CONFIG and authorize Snowflake in the KMS key policy → SYSTEM$VERIFY_CMK_INFO → SYSTEM$ACTIVATE_CMK_INFO",
+    "Open a support ticket → Snowflake registers the CMK → SYSTEM$VERIFY_CMK_INFO → wait 72 hours",
+    "SYSTEM$ACTIVATE_CMK_INFO → SYSTEM$REGISTER_CMK_INFO → SYSTEM$VERIFY_CMK_INFO",
+    "Set an account parameter that turns on Tri-Secret Secure, then call SYSTEM$GET_CMK_INFO"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: register the CMK, wait 72 hours (earlier activation errors), generate the cloud authorization with SYSTEM$GET_CMK_CONFIG, verify connectivity, then activate, which starts rekeying (under 1 h, up to 24 h). B describes the older support-driven flow. C activates before anything is registered. D: there is no account parameter that enables TSS.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-encryption-tss-self-serve"
+  },
+  {
+   "id": "D1-Q28",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "A bank on Business Critical has two requirements: 1. The bank must be able to make its Snowflake data unreadable by revoking a key it controls. 2. Data encrypted with keys older than one year must be re-encrypted with new keys. Which TWO actions meet the requirements? (Select TWO)",
+   "options": [
+    "Enable Tri-Secret Secure with a customer-managed key in the bank's cloud KMS",
+    "Rely on Snowflake's automatic key rotation, which already re-encrypts all old data",
+    "ALTER ACCOUNT SET PERIODIC_DATA_REKEYING = TRUE",
+    "ALTER ACCOUNT SET CLIENT_ENCRYPTION_KEY_SIZE = 256",
+    "Share all data only through secure views"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: with Tri-Secret Secure, revoking the CMK means Snowflake can no longer decrypt the data; periodic rekeying (Enterprise+) re-encrypts data whose keys are older than a year. B: automatic rotation retires keys for new data but doesn't re-encrypt old data; that is what rekeying adds. D only sets the key size for files on internal stages. E controls visibility, not encryption.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-encryption-tss"
+  },
+  {
+   "id": "D1-Q29",
+   "objective": "1.3",
+   "type": "single",
+   "q": "Tri-Secret Secure is active. The customer has enabled automatic yearly rotation of the CMK in AWS KMS. What must the Architect do so that Snowflake uses the latest key version?",
+   "options": [
+    "Register the rotated key as a new CMK with SYSTEM$REGISTER_CMK_INFO and wait 72 hours",
+    "Call SYSTEM$ACTIVATE_CMK_INFO('REKEY_SAME_CMK')",
+    "Nothing; Snowflake picks up new key versions and rekeys without any call",
+    "Call SYSTEM$DEREGISTER_CMK_INFO and then register the same key again"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: the docs say to call SYSTEM$ACTIVATE_CMK_INFO with 'REKEY_SAME_CMK' to rekey to the latest version of the same CMK after automatic rotation. A is the procedure for changing to a different CMK. C: an explicit call is documented. D: deregistering is for removing a registration, for example when a different CMK blocks registration; it isn't the rotation path.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-encryption-tss-self-serve"
+  },
+  {
+   "id": "D1-Q30",
+   "objective": "1.3",
+   "type": "single",
+   "q": "An account-level network policy allows office IPs. The OKTA_PROVISIONING SCIM security integration has its own network policy that allows Okta's IP ranges. Okta sends a SCIM request from an Okta IP that isn't in the office range. Which policy decides whether the request is allowed?",
+   "options": [
+    "The account-level policy, because SCIM requests are account-wide operations",
+    "Both policies merged, so the request needs to match either list",
+    "The network policy on the security integration, which overrides user- and account-level policies",
+    "The user-level policy of the OKTA_PROVISIONER role"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: network policy precedence is security integration > user > account, and the Okta SCIM docs state that a policy on the SCIM integration overrides the account policy, so Okta IPs don't have to be added account-wide. A reverses the precedence. B: levels are not merged. D: network policies are set on users, not roles, and the integration policy wins anyway.",
+   "source": "https://docs.snowflake.com/en/user-guide/scim-okta"
+  },
+  {
+   "id": "D1-Q31",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "A Business Critical customer on AWS has three requirements: 1. No inbound access to the Snowflake service over the public internet. 2. Only two specific VPC endpoints may connect. 3. Someone guessing the public account URL must not learn that the account exists. Which TWO actions meet the requirements? (Select TWO)",
+   "options": [
+    "A network policy whose ALLOWED_IP_LIST contains only the VPC CIDR ranges",
+    "Run SELECT SYSTEM$ENFORCE_PRIVATELINK_ACCESS_ONLY() as ACCOUNTADMIN after connecting over private connectivity",
+    "An external access integration with a PRIVATE_HOST_PORT network rule",
+    "ALTER ACCOUNT SET ENFORCE_NETWORK_RULES_FOR_INTERNAL_STAGES = TRUE on its own",
+    "A network policy with ALLOWED_NETWORK_RULE_LIST containing a network rule of TYPE = AWSVPCEID with the two endpoint IDs"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: privatelink-only enforcement blocks all public inbound traffic to service endpoints and returns HTTP 404 'account not found' for the public URL (1 and 3); an AWSVPCEID rule in the allowed list restricts private traffic to the two endpoints (2). A: IP lists don't identify specific endpoints, and private-endpoint rules take precedence for private traffic. C controls outbound traffic from UDFs. D only enables rule enforcement for internal stages.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-disable-public-access-privatelink"
+  },
+  {
+   "id": "D1-Q32",
+   "objective": "1.3",
+   "type": "single",
+   "q": "After an admin runs SYSTEM$ENFORCE_PRIVATELINK_ACCESS_ONLY(), Okta user provisioning stops working and a SaaS ELT tool can no longer connect. What is the cause?",
+   "options": [
+    "Enforcement invalidates all existing SCIM access tokens",
+    "Enforcement also blocks every internal stage, including the one the ELT tool uses",
+    "Enforcement disables all network policies, so the tool's IPs are no longer recognized",
+    "Enforcement blocks all public inbound traffic to Snowflake service endpoints, including SCIM requests and SaaS tools that have no private connectivity"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: the docs warn to check that the IdP can reach the SCIM endpoint over private connectivity and note that SaaS services without private connectivity can't connect after public access is disabled. A: tokens aren't invalidated. B: enforcement covers service endpoints only and doesn't affect public access to internal stage buckets. C: network policies stay in force; enforcement is a separate layer.",
+   "source": "https://docs.snowflake.com/en/user-guide/security-disable-public-access-privatelink"
+  },
+  {
+   "id": "D1-Q33",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "On AWS, PUT and GET commands on internal stages must work only through the corporate VPC endpoint. Which TWO actions are required? (Select TWO)",
+   "options": [
+    "ALTER ACCOUNT SET ENFORCE_NETWORK_RULES_FOR_INTERNAL_STAGES = TRUE",
+    "Add the VPC CIDR to ALLOWED_IP_LIST of the account network policy",
+    "Add a network rule with MODE = INTERNAL_STAGE and TYPE = AWSVPCEID to the account-level network policy",
+    "Attach the network policy to a security integration",
+    "ALTER USER ... SET PREVENT_UNLOAD_TO_INTERNAL_STAGES = TRUE for all users"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "Correct A and C: network rules protect internal stages only when ENFORCE_NETWORK_RULES_FOR_INTERNAL_STAGES is TRUE, and the INTERNAL_STAGE mode (AWS, AWSVPCEID) restricts stage access to listed endpoints. B: when enforcement is on, ALLOWED_IP_LIST is ignored for stages, and without it IP lists don't protect stages. D: integration-level policies don't restrict internal stage access. E blocks unloading into stages, not PUT/GET from untrusted networks.",
+   "source": "https://docs.snowflake.com/en/user-guide/network-rules"
+  },
+  {
+   "id": "D1-Q34",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "A CISO wants to stop users from copying query results to personal cloud storage buckets. Which THREE controls should the Architect combine? (Select THREE)",
+   "options": [
+    "Set PREVENT_UNLOAD_TO_INLINE_URL = TRUE",
+    "Set ALLOW_ID_TOKEN = FALSE",
+    "Set REQUIRE_STORAGE_INTEGRATION_FOR_STAGE_CREATION and REQUIRE_STORAGE_INTEGRATION_FOR_STAGE_OPERATION to TRUE",
+    "Enable PERIODIC_DATA_REKEYING",
+    "Use storage integrations whose STORAGE_ALLOWED_LOCATIONS list only corporate buckets"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explanation": "Correct A, C and E: A blocks COPY INTO <location> with an inline URL and credentials; C forces every external stage to use a storage integration; E limits integrations, and so stages, to approved buckets. B only controls caching of SSO tokens in the client keystore. D re-encrypts data and doesn't stop unloads.",
+   "source": "https://docs.snowflake.com/en/user-guide/data-load-s3-config-storage-integration"
+  },
+  {
+   "id": "D1-Q35",
+   "objective": "1.3",
+   "type": "single",
+   "q": "A Python UDF must call https://api.vendor.com with an API key. Which set of objects is required?",
+   "options": [
+    "A network policy that allows the vendor IPs, plus a storage integration that holds the key",
+    "A network rule with MODE = EGRESS and TYPE = HOST_PORT, a secret, and an external access integration; the UDF references them with EXTERNAL_ACCESS_INTEGRATIONS and SECRETS",
+    "An API integration only, referenced in the UDF handler",
+    "A network rule with MODE = INGRESS and TYPE = IPV4 attached to the account network policy"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct B: external network access uses an EGRESS network rule (host:port), a secret for the credential, and an external access integration that bundles them; the UDF lists the integration and maps the secret. A: network policies control inbound traffic, and storage integrations are for cloud storage. C: API integrations are for external functions via API gateways, not for direct UDF egress. D is inbound.",
+   "source": "https://docs.snowflake.com/en/developer-guide/external-network-access/creating-using-external-network-access"
+  },
+  {
+   "id": "D1-Q36",
+   "objective": "1.3",
+   "type": "single",
+   "q": "Okta SCIM provisioning is configured with RUN_AS_ROLE = 'OKTA_PROVISIONER'. Users created by Okta sync correctly, but changes in Okta to groups ANALYSTS and ENGINEERS are never reflected in Snowflake. Both roles were created manually in Snowflake before SCIM was set up. What is the cause and fix?",
+   "options": [
+    "The SCIM token expired; generate a new one with SYSTEM$GENERATE_SCIM_ACCESS_TOKEN",
+    "Users must run USE SECONDARY ROLES ALL before group changes apply",
+    "Okta and OKTA_PROVISIONER can't manage manually created roles; create the groups in Okta and push them so the SCIM role owns the resulting roles",
+    "The integration must use SCIM_CLIENT = 'GENERIC' to manage existing roles"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct C: the SCIM role must own provisioned users and roles, and the Okta docs say Okta can't manage manually created roles, even through an ownership transfer; create the groups in Okta and use Push Groups. A: an expired token would break user sync too. B: secondary roles don't affect provisioning. D: the generic client doesn't change the ownership rule.",
+   "source": "https://docs.snowflake.com/en/user-guide/scim-okta"
+  },
+  {
+   "id": "D1-Q37",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "Airflow runs on Amazon EKS and deployments run in GitHub Actions. Requirements: 1. No long-lived secrets (passwords, private keys, tokens) may be stored anywhere. 2. Only workloads from the company's AWS account 123456789012 and GitHub may authenticate as service users. Which TWO actions meet the requirements? (Select TWO)",
+   "options": [
+    "Store an RSA private key in AWS Secrets Manager and rotate it every 90 days",
+    "Issue programmatic access tokens with a 365-day expiry for both workloads",
+    "Create TYPE = SERVICE users with WORKLOAD_IDENTITY: TYPE = AWS with the EKS IAM role ARN, and TYPE = OIDC with the GitHub Actions issuer and subject",
+    "Apply an authentication policy to the service users with WORKLOAD_IDENTITY_POLICY limiting ALLOWED_PROVIDERS and ALLOWED_AWS_ACCOUNTS = ('123456789012')",
+    "Create LEGACY_SERVICE users with strong passwords"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Correct C and D: workload identity federation lets workloads use their cloud or OIDC identity, so no secret is stored; WORKLOAD_IDENTITY_POLICY in an authentication policy restricts allowed providers and AWS accounts. A and B still store long-lived secrets. E uses passwords, and LEGACY_SERVICE is being removed (no new ones from Phase 2; migrated to SERVICE in Phase 3).",
+   "source": "https://docs.snowflake.com/en/user-guide/workload-identity-federation"
+  },
+  {
+   "id": "D1-Q38",
+   "objective": "1.3",
+   "type": "single",
+   "q": "Tableau Server can only use a username and password. The Architect creates service user BI_SVC (TYPE = SERVICE) and runs ALTER USER bi_svc ADD PROGRAMMATIC ACCESS TOKEN tableau_pat ROLE_RESTRICTION = 'BI_READER'. The command fails. What is the MOST likely reason?",
+   "options": [
+    "PATs can be created only for TYPE = PERSON users",
+    "ROLE_RESTRICTION must be ACCOUNTADMIN for service users",
+    "The maximum PAT expiry is 30 days, so DAYS_TO_EXPIRY must be given",
+    "By default a service user can generate or use a PAT only if it is subject to a network policy"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct D: with the default PAT_POLICY (NETWORK_POLICY_EVALUATION = ENFORCED_REQUIRED), service users can only generate or use a token when a network policy applies to them. A: service users are a primary PAT use case. B: role restriction is required by default for service users, but to a role granted to the user; ACCOUNTADMIN is often blocked through BLOCKED_ROLES_LIST. C: the default expiry is 15 days and the maximum 365.",
+   "source": "https://docs.snowflake.com/en/user-guide/programmatic-access-tokens"
+  },
+  {
+   "id": "D1-Q39",
+   "objective": "1.3",
+   "type": "single",
+   "q": "A Kafka connector authenticates with key pair authentication using RSA_PUBLIC_KEY. The key must be rotated without any connector downtime. Which procedure is correct?",
+   "options": [
+    "Set the new public key in RSA_PUBLIC_KEY_2, switch the connector to the new private key, then UNSET RSA_PUBLIC_KEY",
+    "Overwrite RSA_PUBLIC_KEY with the new key, then update the connector",
+    "Create a second user with the new key and transfer ownership of all objects to it",
+    "Give the user a temporary password and set MINS_TO_BYPASS_MFA during the switch"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct A: a user can have two public keys (RSA_PUBLIC_KEY and RSA_PUBLIC_KEY_2), and Snowflake picks the matching key from the private key presented, so you add the new key, switch clients, then remove the old one. (Named key pairs with ROTATE KEY PAIR and a 24-hour grace period are the newer alternative.) B breaks the connector between the two steps. C is unnecessary and disruptive. D reintroduces passwords for a service workload and is unrelated to key rotation.",
+   "source": "https://docs.snowflake.com/en/user-guide/key-pair-auth"
+  },
+  {
+   "id": "D1-Q40",
+   "objective": "1.3",
+   "type": "multi",
+   "q": "Requirements: 1. All human users must sign in only through the Microsoft Entra ID SAML integration ENTRA_SSO. 2. Two break-glass administrators must be able to sign in with password plus passkey MFA if the IdP is down. 3. Service users must authenticate only with key pair or workload identity and should not use Snowsight. Which TWO configurations meet the requirements? (Select TWO)",
+   "options": [
+    "One account-level authentication policy with AUTHENTICATION_METHODS = ('SAML', 'PASSWORD') for everyone",
+    "An account-level policy with AUTHENTICATION_METHODS = ('SAML') and SECURITY_INTEGRATIONS = ('ENTRA_SSO'), plus a user-level policy on the two admins allowing PASSWORD with MFA_ENROLLMENT = 'REQUIRED' and MFA_POLICY ALLOWED_METHODS = ('PASSKEY')",
+    "A network policy with CLIENT_TYPES = ('DRIVERS') attached to service users",
+    "Rely on the account-level policy overriding any user-level policy for the admins",
+    "A policy for service users with AUTHENTICATION_METHODS = ('KEYPAIR', 'WORKLOAD_IDENTITY') and CLIENT_TYPES that excludes SNOWFLAKE_UI"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "Correct B and E: a user-level authentication policy overrides the account-level one, so admins get a password+passkey exception while everyone else is SAML-only through ENTRA_SSO; a separate policy for service users limits methods and clients (CLIENT_TYPES is best-effort, backed by TYPE = SERVICE having no password). A lets every human use a password. C: CLIENT_TYPES belongs to authentication policies, not network policies. D reverses the precedence.",
+   "source": "https://docs.snowflake.com/en/user-guide/authentication-policies"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D1-F01",
+   "objective": "1.1",
+   "front": "Three parameter types and how they cascade?",
+   "back": "Account (ALTER ACCOUNT only, no cascade). Session: account → user → session. Object: account → database → schema → table (or account → warehouse/user). The most specific level wins."
+  },
+  {
+   "id": "D1-F02",
+   "objective": "1.1",
+   "front": "How do you see where a parameter value comes from?",
+   "back": "SHOW PARAMETERS [LIKE '...'] [IN ACCOUNT | IN USER u | IN DATABASE d | IN WAREHOUSE w | IN TABLE t]; the 'level' column shows where it was set (empty = default)."
+  },
+  {
+   "id": "D1-F03",
+   "objective": "1.1",
+   "front": "Which parameter can ACCOUNTADMIN/SECURITYADMIN set at both account and user level?",
+   "back": "NETWORK_POLICY. The user-level policy overrides (replaces) the account-level policy for that user."
+  },
+  {
+   "id": "D1-F04",
+   "objective": "1.1",
+   "front": "STATEMENT_TIMEOUT_IN_SECONDS set on both the warehouse and the session?",
+   "back": "The lower value is enforced. Use user/session values for per-workload limits on a shared warehouse."
+  },
+  {
+   "id": "D1-F05",
+   "objective": "1.1",
+   "front": "MIN_DATA_RETENTION_TIME_IN_DAYS?",
+   "back": "Account parameter that sets a floor for Time Travel on permanent objects: effective = MAX(object retention, minimum). Range 0–1 on Standard, 0–90 on Enterprise+."
+  },
+  {
+   "id": "D1-F06",
+   "objective": "1.1",
+   "front": "Organization account: key facts?",
+   "back": "One per org, Enterprise+, created with CREATE ORGANIZATION ACCOUNT (can't convert an existing account), GLOBALORGADMIN role, account lifecycle, replication enablement, org users/groups, premium ORGANIZATION_USAGE views. Region move needs BC."
+  },
+  {
+   "id": "D1-F07",
+   "objective": "1.1",
+   "front": "ORGADMIN vs GLOBALORGADMIN?",
+   "back": "ORGADMIN: org tasks from a regular ORGADMIN-enabled account, outside the role hierarchy, being phased out (≥3 months' notice). GLOBALORGADMIN: only in the organization account; the future of org admin."
+  },
+  {
+   "id": "D1-F08",
+   "objective": "1.1",
+   "front": "When choose multiple accounts over one?",
+   "back": "Different edition (BC only for PHI/PCI), region/data residency, separate admins or network/auth controls, blast radius, per-unit billing. Otherwise use logical isolation (DBs, roles, warehouses) in one account."
+  },
+  {
+   "id": "D1-F09",
+   "objective": "1.1",
+   "front": "What keeps users/roles/network policies in sync across accounts and redirects clients?",
+   "back": "Replication groups / failover groups with object types USERS, ROLES, NETWORK POLICIES, INTEGRATIONS, ACCOUNT PARAMETERS, DATABASES…; failover groups + Client Redirect need Business Critical."
+  },
+  {
+   "id": "D1-F10",
+   "objective": "1.2",
+   "front": "DAC vs RBAC vs UBAC?",
+   "back": "DAC: owner role grants access to its object. RBAC: privileges → roles → users. UBAC: privileges granted directly to users, effective only when the user has secondary roles ALL."
+  },
+  {
+   "id": "D1-F11",
+   "objective": "1.2",
+   "front": "What can't be granted directly to a user?",
+   "back": "CREATE and OWNERSHIP privileges; no future grants to users. Recommended only for person-to-person sharing."
+  },
+  {
+   "id": "D1-F12",
+   "objective": "1.2",
+   "front": "Secondary roles: what do they authorize?",
+   "back": "Everything except CREATE <object>. CREATE comes only from the primary role, which also owns the new object. USE SECONDARY ROLES ALL | NONE | r1, r2."
+  },
+  {
+   "id": "D1-F13",
+   "objective": "1.2",
+   "front": "Database roles: 4 rules",
+   "back": "Can't be activated in a session (grant to account roles); account roles can't be granted to them; can be granted to shares (consumer maps them to own roles); managed by the database owner."
+  },
+  {
+   "id": "D1-F14",
+   "objective": "1.2",
+   "front": "Functional vs access roles?",
+   "back": "Convention only, no technical difference. Access roles (ideally database roles) hold object privileges; functional roles map to job functions and receive access roles; top functional roles → SYSADMIN."
+  },
+  {
+   "id": "D1-F15",
+   "objective": "1.2",
+   "front": "ACCOUNTADMIN best practices?",
+   "back": "≥2 users, MFA, never a default role, don't create objects with it, don't use in scripts. Custom roles roll up to SYSADMIN, otherwise ACCOUNTADMIN can't manage their objects."
+  },
+  {
+   "id": "D1-F16",
+   "objective": "1.2",
+   "front": "Managed access schema?",
+   "back": "CREATE SCHEMA … WITH MANAGED ACCESS: object owners lose grant rights; only the schema owner or MANAGE GRANTS can grant. Streamlit USAGE isn't auto-granted there."
+  },
+  {
+   "id": "D1-F17",
+   "objective": "1.2",
+   "front": "IS_ROLE_IN_SESSION vs CURRENT_ROLE in policies?",
+   "back": "IS_ROLE_IN_SESSION checks the active primary + secondary role hierarchy (recommended). CURRENT_ROLE = primary role name only. In shared objects seen by a consumer both return NULL, so filter with CURRENT_ACCOUNT() or database roles."
+  },
+  {
+   "id": "D1-F18",
+   "objective": "1.2",
+   "front": "Streamlit privileges: create vs view?",
+   "back": "Create: CREATE STREAMLIT on schema, USAGE DB/schema/warehouse, READ on stage; container runtime + USAGE on compute pool (+ EAI for PyPI). View: USAGE on DB, schema and app. Runs with owner's rights. EMBED isn't implied by OWNERSHIP."
+  },
+  {
+   "id": "D1-F19",
+   "objective": "1.2",
+   "front": "Shared vs private Workspaces?",
+   "back": "Private: in the user's personal database (Git-synced variant). Shared: RBAC schema object; CREATE WORKSPACE on schema; READ / WRITE (incl. READ) / OWNERSHIP (one role). File access ≠ data access."
+  },
+  {
+   "id": "D1-F20",
+   "objective": "1.2",
+   "front": "Storage integration key properties?",
+   "back": "TYPE = EXTERNAL_STAGE, STORAGE_PROVIDER, STORAGE_AWS_ROLE_ARN (or Azure/GCS equivalents), STORAGE_ALLOWED_LOCATIONS, STORAGE_BLOCKED_LOCATIONS. Create: CREATE INTEGRATION (ACCOUNTADMIN). Use in stage: USAGE. DESC INTEGRATION → IAM user ARN + external ID."
+  },
+  {
+   "id": "D1-F21",
+   "objective": "1.2",
+   "front": "Secure view: what it does and costs?",
+   "back": "Hides definition from non-owners, disables optimizations that could leak hidden rows; can be slower. Required for sharing views. Not for 'convenience' views."
+  },
+  {
+   "id": "D1-F22",
+   "objective": "1.2",
+   "front": "Tag-based masking: 4 rules",
+   "back": "One masking policy per data type per tag; direct column policy beats tag policy; can't assign to a system tag; tag and policy can't be dropped while linked. Needs global APPLY MASKING POLICY + APPLY TAG."
+  },
+  {
+   "id": "D1-F23",
+   "objective": "1.2",
+   "front": "Classification profile key options?",
+   "back": "auto_tag, minimum_object_age_for_classification_days, maximum_classification_validity_days, scheduling_mode (AUTO default), classify_views, ai_mode, tag_map → column_tag_map [{tag_name, tag_value, semantic_categories}], custom_classifiers. Assign: ALTER DATABASE/SCHEMA … SET CLASSIFICATION_PROFILE (schema overrides DB)."
+  },
+  {
+   "id": "D1-F24",
+   "objective": "1.2",
+   "front": "SYSTEM$CLASSIFY options?",
+   "back": "CALL SYSTEM$CLASSIFY('db.s.t', {'sample_count': 1-10000, 'auto_tag': true, 'ai_mode': true, 'use_all_custom_classifiers': true, 'custom_classifiers': [...]}) or a profile name. Caller's rights; on demand, not automatic for new tables."
+  },
+  {
+   "id": "D1-F25",
+   "objective": "1.2",
+   "front": "Classification system tags?",
+   "back": "SNOWFLAKE.CORE.SEMANTIC_CATEGORY (e.g. EMAIL, NAME, NATIONAL_IDENTIFIER) and SNOWFLAKE.CORE.PRIVACY_CATEGORY (IDENTIFIER, QUASI_IDENTIFIER, SENSITIVE, INSENSITIVE). Masking can't be attached to them."
+  },
+  {
+   "id": "D1-F26",
+   "objective": "1.2",
+   "front": "Aggregation vs projection vs join policy?",
+   "back": "Aggregation: results only in groups ≥ MIN_GROUP_SIZE (remainder group). Projection: column can be filtered/joined but not output. Join: table must be joined, optionally only on ALLOWED JOIN KEYS. All Enterprise+."
+  },
+  {
+   "id": "D1-F27",
+   "objective": "1.2",
+   "front": "Policy evaluation order?",
+   "back": "Row access policy first, then projection check, then masking. One row access policy per table; a column can't be in both a masking and a RAP signature."
+  },
+  {
+   "id": "D1-F28",
+   "objective": "1.2",
+   "front": "Enterprise vs Business Critical (security)?",
+   "back": "Enterprise: masking, RAP, tag-based masking, classification, privacy policies, DMFs, ACCESS_HISTORY, periodic rekeying, 90-day Time Travel. BC: Tri-Secret Secure, private connectivity, PHI/HIPAA, PCI DSS, failover/failback, Client Redirect."
+  },
+  {
+   "id": "D1-F29",
+   "objective": "1.2",
+   "front": "DMF schedule options?",
+   "back": "Per table: DATA_METRIC_SCHEDULE = 'n MINUTE' | 'USING CRON … tz' | 'TRIGGER_ON_CHANGES'; default 1 hour; '' suspends. All DMFs on the table share the schedule. Serverless; only scheduled runs billed."
+  },
+  {
+   "id": "D1-F30",
+   "objective": "1.2",
+   "front": "DMF limits?",
+   "back": "Enterprise+; 50,000 associations per account; not on hybrid tables, streams, shared objects, object tags, reader accounts, trial accounts."
+  },
+  {
+   "id": "D1-F31",
+   "objective": "1.2",
+   "front": "DMF anomaly detection?",
+   "back": "ANOMALY_DETECTION = TRUE on the DMF association (volume/ROW_COUNT and freshness); learns from history; status TRAINING_IN_PROGRESS; SENSITIVITY adjustable; results in DATA_QUALITY_MONITORING_RESULTS_RAW / …_ANOMALY_DETECTION_STATUS."
+  },
+  {
+   "id": "D1-F32",
+   "objective": "1.2",
+   "front": "DMF result access roles?",
+   "back": "SNOWFLAKE.DATA_QUALITY_MONITORING_ADMIN (all, incl. RAW), …_VIEWER (filtered by your privileges), …_LOOKUP (function only, granted to PUBLIC). Associate: EXECUTE DATA METRIC FUNCTION (via SNOWFLAKE.PUBLIC) + USAGE on DMF + table OWNERSHIP."
+  },
+  {
+   "id": "D1-F33",
+   "objective": "1.3",
+   "front": "Tri-Secret Secure self-service steps?",
+   "back": "REGISTER_CMK_INFO → wait 72 h → GET_CMK_INFO / GET_CMK_CONFIG → authorize in KMS → VERIFY_CMK_INFO → ACTIVATE_CMK_INFO (rekey <1 h, up to 24 h). BC+. One CMK at a time. Rotation: ACTIVATE_CMK_INFO('REKEY_SAME_CMK')."
+  },
+  {
+   "id": "D1-F34",
+   "objective": "1.3",
+   "front": "Automatic key rotation vs periodic rekeying vs TSS?",
+   "back": "Rotation: all editions, new keys for new data. Periodic rekeying (PERIODIC_DATA_REKEYING, Enterprise+): re-encrypts data with keys older than 1 year. TSS (BC+): composite key with customer CMK; revoke = data unreadable."
+  },
+  {
+   "id": "D1-F35",
+   "objective": "1.3",
+   "front": "Network rule TYPE and MODE values?",
+   "back": "TYPE: IPV4, IPV6, AWSVPCEID, AZURELINKID, GCPPSCID, COMPUTE_POOL, HOST_PORT, PRIVATE_HOST_PORT. MODE: INGRESS, INTERNAL_STAGE, SNOWFLAKE_MANAGED_STORAGE_VOLUME, EGRESS. Schema-level; type/mode can't be altered."
+  },
+  {
+   "id": "D1-F36",
+   "objective": "1.3",
+   "front": "Network policy precedence rules?",
+   "back": "Levels: security integration > user > account (one policy per level). Blocked beats allowed. Private endpoint rules beat IP rules for private traffic. Your current IP must be allowed when activating."
+  },
+  {
+   "id": "D1-F37",
+   "objective": "1.3",
+   "front": "SYSTEM$ENFORCE_PRIVATELINK_ACCESS_ONLY()?",
+   "back": "ACCOUNTADMIN, BC+. Blocks public inbound traffic to service endpoints (public URL → 404). Not internal stage buckets. Revert: SYSTEM$DISABLE_PRIVATELINK_ACCESS_ONLY(). Can break SCIM and SaaS tools."
+  },
+  {
+   "id": "D1-F38",
+   "objective": "1.3",
+   "front": "Data exfiltration parameters?",
+   "back": "PREVENT_UNLOAD_TO_INLINE_URL (user-level, ACCOUNTADMIN), PREVENT_UNLOAD_TO_INTERNAL_STAGES (user), REQUIRE_STORAGE_INTEGRATION_FOR_STAGE_CREATION / _OPERATION (account), ENFORCE_NETWORK_RULES_FOR_INTERNAL_STAGES (account)."
+  },
+  {
+   "id": "D1-F39",
+   "objective": "1.3",
+   "front": "PAT key limits?",
+   "back": "Default expiry 15 days, max 365; 15 per user; secret shown once; SERVICE users need a network policy to generate/use; ROLE_RESTRICTION required for service users by default; PAT_POLICY in auth policy; ROTATE … EXPIRE_ROTATED_TOKEN_AFTER_HOURS."
+  },
+  {
+   "id": "D1-F40",
+   "objective": "1.3",
+   "front": "Authentication policy properties and precedence?",
+   "back": "AUTHENTICATION_METHODS, CLIENT_TYPES (best-effort), CLIENT_POLICY, SECURITY_INTEGRATIONS, MFA_ENROLLMENT, MFA_POLICY (ALLOWED_METHODS, ENFORCE_MFA_ON_EXTERNAL_AUTHENTICATION), PAT_POLICY, WORKLOAD_IDENTITY_POLICY. User-level overrides account-level. Login order: network → authentication → password → session policy."
+  }
+ ]
+}

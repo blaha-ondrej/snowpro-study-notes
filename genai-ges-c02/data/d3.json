@@ -1,0 +1,949 @@
+{
+ "domain": "D3",
+ "title": "Gen AI Governance",
+ "weight": 29,
+ "questions": [
+  {
+   "id": "D3-Q01",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An ACCOUNTADMIN sets CORTEX_MODELS_ALLOWLIST = 'None'. Later, the role DS_ROLE is granted the application role SNOWFLAKE.\"CORTEX-MODEL-ROLE-LLAMA3.1-70B\". A user with DS_ROLE (and CORTEX_USER) runs AI_COMPLETE('llama3.1-70b', ...). What happens?",
+   "options": [
+    "The call succeeds because access is granted if EITHER the role has the model RBAC grant OR the model is in the allowlist",
+    "The call fails until the allowlist is changed to 'All'",
+    "The call fails because the allowlist 'None' blocks all models for all roles",
+    "The call succeeds only if the user also runs USE SECONDARY ROLES ALL",
+    "The call succeeds only via the REST API, not via SQL"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. Cortex first looks up the model object in SNOWFLAKE.MODELS; access is allowed if the role has USAGE on the model (RBAC) OR the model is in the allowlist. It is denied only when both checks fail. C is wrong – 'None' only blocks the allowlist path, not RBAC grants. D – secondary roles are not needed, DS_ROLE is the primary role. B – changing to 'All' would let everyone through and is not necessary. E – RBAC applies equally to SQL and the REST API (for REST only propagation takes up to 5 min).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/governance-and-availability/model-access-control"
+  },
+  {
+   "id": "D3-Q02",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A company in AWS eu-central-1 wants to use a model not deployed in its region, but data must be processed only within the EU. Which statement achieves this?",
+   "options": [
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION'; executed by ORGADMIN",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU'; executed by ACCOUNTADMIN",
+    "ALTER SESSION SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU';",
+    "ALTER USER etl_user SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU';",
+    "ALTER ACCOUNT SET CORTEX_MODELS_ALLOWLIST = 'AWS_EU'; executed by SYSADMIN"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. CORTEX_ENABLED_CROSS_REGION is an account-level parameter only and only ACCOUNTADMIN can change it; 'AWS_EU' restricts processing to AWS EU regions. D and C – it cannot be set on a user or a session. A – ORGADMIN cannot set the parameter, and ANY_REGION would allow processing outside the EU. E – the allowlist controls models, not regions, and SYSADMIN cannot change it.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cross-region-inference"
+  },
+  {
+   "id": "D3-Q03",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "Which statements about Cortex cross-region inference are true? (Select 2)",
+   "options": [
+    "The parameter can be overridden per user for testing",
+    "The inference payload is sent to the processing region transiently and is not persisted there",
+    "Data egress charges apply for each cross-region request",
+    "Credits are consumed in the requesting (home) region, not in the processing region",
+    "Customer tables are replicated to the processing region to reduce latency"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Correct: D and B. Credits are billed in the requesting region, and the prompt/response is sent to the processing region only transiently and is not stored. C – the docs explicitly say: no egress charges. E – data stays in the home region, nothing is replicated. A – the parameter exists at account level only.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cross-region-inference"
+  },
+  {
+   "id": "D3-Q04",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A customer-facing chatbot uses AI_COMPLETE. The security team requires that potentially harmful responses (violence, hate, self-harm) are filtered before reaching the application. What should the developer do?",
+   "options": [
+    "Wrap the output in AI_REDACT",
+    "Set temperature to 0",
+    "Set the model_parameters option 'guardrails': TRUE in AI_COMPLETE to enable Cortex Guard",
+    "Set CORTEX_ENABLED_CROSS_REGION = 'DISABLED'",
+    "Grant SNOWFLAKE.CORTEX_GUARD_USER to the application role"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. Cortex Guard is enabled with guardrails: TRUE in the options/model_parameters of AI_COMPLETE; it is built on Llama Guard 3 and filters unsafe output. A – AI_REDACT masks PII, not harmful content. D – cross-region has nothing to do with content. B – temperature reduces randomness, it does not filter. E – no such database role exists.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_complete-single-string"
+  },
+  {
+   "id": "D3-Q05",
+   "objective": "3.1",
+   "type": "single",
+   "q": "How is Cortex Guard billed when guardrails are enabled in AI_COMPLETE?",
+   "options": [
+    "Per page of the response",
+    "It replaces the AI_COMPLETE charges with a flat fee per call",
+    "It is free of charge",
+    "Additional compute charges based on the number of input tokens processed by Cortex Guard (the AI_COMPLETE output), on top of the AI_COMPLETE charges",
+    "Only warehouse credits are charged"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. Cortex Guard bills input tokens (what it checks = the AI_COMPLETE output) on top of the AI_COMPLETE cost. C – it is not free. A – per-page billing applies to AI_PARSE_DOCUMENT. B – it does not replace, it adds. E – the warehouse is always paid, but Guard has its own token price.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q06",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "Which of the following are supported PII categories for the AI_REDACT function? (Select 3)",
+   "options": [
+    "DATE_OF_BIRTH",
+    "COMPANY_NAME",
+    "VEHICLE_PLATE",
+    "PAYMENT_CARD_DATA",
+    "MEDICAL_DIAGNOSIS",
+    "IP_ADDRESS"
+   ],
+   "answer": [
+    0,
+    3,
+    5
+   ],
+   "explanation": "Correct: D, F, A. AI_REDACT supports NAME, EMAIL, PHONE_NUMBER, DATE_OF_BIRTH, GENDER, AGE, ADDRESS, NATIONAL_ID, PASSPORT, TAX_IDENTIFIER, PAYMENT_CARD_DATA, DRIVERS_LICENSE, IP_ADDRESS. MEDICAL_DIAGNOSIS, COMPANY_NAME and VEHICLE_PLATE are not in the list; an invalid category raises an error.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_redact"
+  },
+  {
+   "id": "D3-Q07",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A pipeline runs AI_REDACT on long call-center transcripts and fails or returns incomplete results for the longest documents. What is the recommended fix?",
+   "options": [
+    "Enable cross-region inference",
+    "Set max_tokens to 100000",
+    "Switch to a larger warehouse",
+    "Use mode => 'detect' instead of 'redact'",
+    "Split the text into chunks with SPLIT_TEXT_RECURSIVE_CHARACTER, redact each chunk, and recombine (e.g. with LISTAGG)"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "Correct: E. AI_REDACT has a limit of 4,096 tokens for input+output (output 1,024); longer text should be split into chunks. C – a larger warehouse does not change the model limit. A – cross-region does not address the context limit. D – detect mode has the same limit. B – AI_REDACT has no max_tokens parameter.",
+   "source": "https://docs.snowflake.com/en/sql-reference/functions/ai_redact"
+  },
+  {
+   "id": "D3-Q08",
+   "objective": "3.1",
+   "type": "single",
+   "q": "An application calls the Cortex REST API with a programmatic access token. Which value should be sent in the X-Snowflake-Authorization-Token-Type header?",
+   "options": [
+    "PROGRAMMATIC_ACCESS_TOKEN",
+    "OAUTH",
+    "KEYPAIR_JWT",
+    "PAT_BEARER",
+    "SNOWFLAKE_SESSION"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. For a PAT the value is PROGRAMMATIC_ACCESS_TOKEN (the header is optional; without it Snowflake infers the type). C is for key-pair JWT, B for OAuth. D and E are not valid values.",
+   "source": "https://docs.snowflake.com/en/developer-guide/snowflake-rest-api/authentication"
+  },
+  {
+   "id": "D3-Q09",
+   "objective": "3.1",
+   "type": "single",
+   "q": "A human user (TYPE=PERSON) generated a programmatic access token successfully, but REST API calls to Cortex Agents with this PAT are rejected. No authentication policy is set. What is the most likely cause?",
+   "options": [
+    "The PAT must be regenerated every hour",
+    "The user is not subject to a network policy, which is required to authenticate with a PAT",
+    "The user lacks the OWNERSHIP privilege on the agent",
+    "The header X-Snowflake-Authorization-Token-Type is mandatory and missing",
+    "PATs cannot be used with Cortex Agents"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. A PERSON user can generate a PAT without a network policy, but must be subject to a network policy to authenticate with it. E – Agents support PATs. A – 1 hour is the JWT limit; a PAT defaults to 15 days. D – the header is optional. C – calling an agent requires USAGE, not OWNERSHIP.",
+   "source": "https://docs.snowflake.com/en/user-guide/programmatic-access-tokens"
+  },
+  {
+   "id": "D3-Q10",
+   "objective": "3.1",
+   "type": "single",
+   "q": "After setting CORTEX_MODELS_ALLOWLIST = 'None', an administrator notices that every user can still call all models. SHOW GRANTS TO APPLICATION ROLE SNOWFLAKE.PUBLIC shows CORTEX-MODEL-ROLE-ALL. How should access be removed?",
+   "options": [
+    "CALL SNOWFLAKE.MODELS.CORTEX_BASE_MODELS_REFRESH();",
+    "ALTER ACCOUNT SET CORTEX_MODELS_ALLOWLIST = '';",
+    "CALL SNOWFLAKE.LOCAL.REVOKE_FROM_PUBLIC_APPLICATION_ROLE('APP_ROLE', 'CORTEX-MODEL-ROLE-ALL');",
+    "REVOKE APPLICATION ROLE SNOWFLAKE.\"CORTEX-MODEL-ROLE-ALL\" FROM ROLE PUBLIC;",
+    "DROP APPLICATION ROLE SNOWFLAKE.\"CORTEX-MODEL-ROLE-ALL\";"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. The bootstrap grant of CORTEX-MODEL-ROLE-ALL to the application role SNOWFLAKE.PUBLIC is removed with the procedure SNOWFLAKE.LOCAL.REVOKE_FROM_PUBLIC_APPLICATION_ROLE (restored with GRANT_TO_PUBLIC_APPLICATION_ROLE). D – the docs explicitly say a plain REVOKE from PUBLIC does not remove the bootstrap grant. E – system roles cannot be dropped. B – an empty string is not a valid value and the allowlist does not affect RBAC. A – the refresh only refreshes model objects.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/governance-and-availability/model-access-control"
+  },
+  {
+   "id": "D3-Q11",
+   "objective": "3.1",
+   "type": "multi",
+   "q": "A RAG assistant built with Cortex Search and AI_COMPLETE sometimes invents facts that are not in the knowledge base. Which actions most directly reduce these hallucinations? (Select 2)",
+   "options": [
+    "Enable Cortex Guard with 'guardrails': TRUE",
+    "Improve retrieval quality and measure groundedness and context relevance with AI Observability",
+    "Instruct the model to answer only from the retrieved context and set temperature to 0",
+    "Enable cross-region inference with ANY_REGION",
+    "Increase the warehouse size to 2X-LARGE"
+   ],
+   "answer": [
+    1,
+    2
+   ],
+   "explanation": "Correct: C and B. Grounding in context, deterministic answers and measuring groundedness/context relevance (TruLens, LLM-as-a-judge) target hallucinations directly. E – the warehouse has no effect on the quality or speed of AI functions. D – cross-region only widens the set of available models. A – Cortex Guard filters harmful content, not factually wrong answers.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability/reference"
+  },
+  {
+   "id": "D3-Q12",
+   "objective": "3.2",
+   "type": "single",
+   "q": "By default, all users in an account can call Cortex AI functions. The security team wants only members of role AI_TEAM to have access. Which approach is correct?",
+   "options": [
+    "ALTER ACCOUNT SET ENABLE_CORTEX = FALSE;",
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO USER each_user;",
+    "REVOKE USAGE ON DATABASE SNOWFLAKE FROM ROLE PUBLIC;",
+    "REVOKE DATABASE ROLE SNOWFLAKE.CORTEX_USER FROM ROLE PUBLIC; GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE AI_TEAM;",
+    "REVOKE ROLE CORTEX_USER FROM ROLE PUBLIC; GRANT ROLE CORTEX_USER TO ROLE AI_TEAM;"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. CORTEX_USER is a database role in the SNOWFLAKE database, granted to PUBLIC by default; revoke and grant are done with GRANT/REVOKE DATABASE ROLE. E – missing the DATABASE keyword and the SNOWFLAKE qualifier. A – no ENABLE_CORTEX parameter exists. C – wrong syntax, and it would also cut off ACCOUNT_USAGE. B – database roles cannot be granted directly to a user.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/opting-out"
+  },
+  {
+   "id": "D3-Q13",
+   "objective": "3.2",
+   "type": "single",
+   "q": "Which of the following statements will FAIL?",
+   "options": [
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_ANALYST_USER TO ROLE bi_role;",
+    "GRANT USAGE ON CORTEX SEARCH SERVICE kb.docs.svc TO ROLE support;",
+    "GRANT CREATE AGENT ON SCHEMA ai.agents TO ROLE agent_dev;",
+    "GRANT USE AI FUNCTION AI_COMPLETE ON ACCOUNT TO ROLE etl_role;",
+    "GRANT DATABASE ROLE SNOWFLAKE.CORTEX_AGENT_USER TO USER jsmith;"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "Correct: E (fails). Cortex database roles (CORTEX_USER, CORTEX_AGENT_USER, …) cannot be granted directly to a user, only to an account role. A, B, C, D are valid syntax.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-privileges-and-access"
+  },
+  {
+   "id": "D3-Q14",
+   "objective": "3.2",
+   "type": "multi",
+   "q": "Business analysts must be able to use Cortex Analyst against a semantic view, but must NOT be able to call other Cortex features such as AI_COMPLETE or Cortex Search. Which steps are required? (Select 2)",
+   "options": [
+    "Revoke SNOWFLAKE.CORTEX_USER from PUBLIC (and from any other role the analysts hold)",
+    "Set CORTEX_MODELS_ALLOWLIST = 'None'",
+    "Grant SNOWFLAKE.AI_FUNCTIONS_USER to the analysts' role",
+    "Grant SNOWFLAKE.CORTEX_ANALYST_USER to the analysts' role",
+    "Grant SNOWFLAKE.CORTEX_AGENT_USER to the analysts' role"
+   ],
+   "answer": [
+    0,
+    3
+   ],
+   "explanation": "Correct: A and D. CORTEX_ANALYST_USER grants access to Cortex Analyst only; so that analysts do not get the other features, CORTEX_USER must be revoked from PUBLIC (and from anywhere else). E – CORTEX_AGENT_USER grants Agents/Intelligence, not standalone Analyst. B – the allowlist controls models, not features. C – AI_FUNCTIONS_USER would on the contrary enable AI functions. (SELECT on the semantic view and tables is also needed.)",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst"
+  },
+  {
+   "id": "D3-Q15",
+   "objective": "3.2",
+   "type": "single",
+   "q": "An HR Cortex Search service is owned by HR_ADMIN and indexes a table containing salary comments. A role SUPPORT has USAGE on the service, database and schema but NO SELECT on the source table. What can SUPPORT see?",
+   "options": [
+    "All data indexed by the service, because Cortex Search runs with owner's rights",
+    "Nothing; queries fail because SELECT on the source table is required",
+    "Only the ATTRIBUTES columns, never the search column",
+    "Only results cached from HR_ADMIN queries",
+    "Only rows allowed by row access policies evaluated for SUPPORT"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. Cortex Search searches with the owner's rights; whoever has USAGE on the service can query all indexed data regardless of their privileges on the source. B – SELECT on the source is not needed. E – policies are not evaluated for the caller. C – it returns the columns listed in columns. D – there is no shared result cache. Solution: separate services or filters.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D3-Q16",
+   "objective": "3.2",
+   "type": "single",
+   "q": "What is the minimum set of privileges a role needs to QUERY an existing Cortex Search service?",
+   "options": [
+    "OWNERSHIP on the service",
+    "USAGE on the service, and USAGE on its database and schema",
+    "MONITOR on the service and SELECT on the source table",
+    "OPERATE on the service",
+    "SELECT on the source table and USAGE on the warehouse"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. A query requires USAGE on the Cortex Search service and USAGE on its database and schema. A – ownership is for changing properties. E – SELECT on the source is not required (owner's rights); the warehouse is for refresh. D – OPERATE is for suspend/resume/refresh. C – MONITOR is for request logs.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/query-cortex-search-service"
+  },
+  {
+   "id": "D3-Q17",
+   "objective": "3.2",
+   "type": "multi",
+   "q": "A data engineer needs to CREATE a Cortex Search service with managed embeddings over a table. Which privileges are required? (Select 3)",
+   "options": [
+    "MONITOR on the account",
+    "SELECT on the source table or view",
+    "CREATE DYNAMIC TABLE on the schema",
+    "CREATE CORTEX SEARCH SERVICE on the target schema",
+    "USAGE on the warehouse that refreshes the service",
+    "OWNERSHIP on the database"
+   ],
+   "answer": [
+    1,
+    3,
+    4
+   ],
+   "explanation": "Correct: D, B, E. CREATE CORTEX SEARCH SERVICE on the schema, SELECT on the source and USAGE on the warehouse; plus the database role CORTEX_USER or CORTEX_EMBED_USER for the embeddings. F – ownership of the database is not needed. A – MONITOR on the account is unrelated. C – a service is not a dynamic table and does not require this privilege.",
+   "source": "https://docs.snowflake.com/en/sql-reference/sql/create-cortex-search"
+  },
+  {
+   "id": "D3-Q18",
+   "objective": "3.2",
+   "type": "single",
+   "q": "An AI operations team must review threads, logs and execution traces of a Cortex Agent, but must not be able to change or drop it. Which privilege should be granted on the agent?",
+   "options": [
+    "MODIFY",
+    "OPERATE",
+    "MONITOR",
+    "OWNERSHIP",
+    "USAGE"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. MONITOR on an agent allows viewing threads, logs and traces. E – USAGE allows calling the agent. A – MODIFY allows change/drop/restore. B – OPERATE is not an agent privilege (it exists for Search/warehouses). D – OWNERSHIP grants full control.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-setup"
+  },
+  {
+   "id": "D3-Q19",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A Cortex Agent uses a Cortex Analyst tool over a semantic view. User A can query the underlying tables, user B cannot. Both have USAGE on the agent. With whose privileges are the tool queries executed?",
+   "options": [
+    "The warehouse owner's role",
+    "The ACCOUNTADMIN role",
+    "The agent owner's role, so both users get the same results",
+    "The roles active in the caller's session (primary and secondary), so user B may be denied",
+    "The SNOWFLAKE application"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. Agent tools run with the roles active in the caller's session (including secondary roles); a missing privilege leads to a warning (default accept) or an error (reject). C – the agent does not run with owner's rights (that applies to Search services and owner's-rights procedures). B, E, A – nonsense.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-setup"
+  },
+  {
+   "id": "D3-Q20",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A Snowflake Intelligence object exists in the account. A new agent was created and the user has USAGE on it, but the agent does not appear in the Snowflake Intelligence UI. What is required?",
+   "options": [
+    "Grant SNOWFLAKE.CORTEX_ANALYST_USER to the user's role",
+    "Move the agent into the SNOWFLAKE.MODELS schema",
+    "Set ENABLE_CORTEX_ANALYST = TRUE",
+    "GRANT OWNERSHIP ON AGENT to the user's role",
+    "ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT <db.schema.agent>;"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "Correct: E. When the Snowflake Intelligence object exists, only agents added to it are shown (ADD AGENT, requires MODIFY/ALTER on the object and USAGE on the agent); agents are not added automatically. D – ownership is not needed. B – SNOWFLAKE.MODELS is for models. A, C – Analyst is unrelated to agent visibility.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/snowflake-intelligence/deploy-agents"
+  },
+  {
+   "id": "D3-Q21",
+   "objective": "3.2",
+   "type": "single",
+   "q": "A company wants to completely disable Cortex Analyst for the account, including for users who hold CORTEX_USER. What should the ACCOUNTADMIN run?",
+   "options": [
+    "ALTER ACCOUNT SET ENABLE_CORTEX_ANALYST = FALSE;",
+    "ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'DISABLED';",
+    "ALTER ACCOUNT SET CORTEX_MODELS_ALLOWLIST = 'None';",
+    "REVOKE DATABASE ROLE SNOWFLAKE.CORTEX_ANALYST_USER FROM ROLE PUBLIC;",
+    "DROP SEMANTIC VIEW ALL;"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. ENABLE_CORTEX_ANALYST = FALSE disables Cortex Analyst for the whole account (including ACCOUNTADMIN, which can however turn it back on). D – CORTEX_ANALYST_USER is not in PUBLIC, and users with CORTEX_USER would still have Analyst. C – the allowlist controls models. E – invalid syntax. B – cross-region is unrelated to Analyst.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst"
+  },
+  {
+   "id": "D3-Q22",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A FinOps team creates an account-level resource monitor with a 500-credit quota and SUSPEND action, expecting it to stop runaway Cortex AI function spending. What will happen?",
+   "options": [
+    "The resource monitor suspends the SNOWFLAKE application",
+    "The resource monitor tracks only warehouses; AI services are not tracked, so a budget (or per-user quota) should be used instead",
+    "Cortex AI functions are suspended when 500 credits are reached",
+    "The resource monitor blocks only Cortex Search serving",
+    "AI token credits are converted into warehouse credits and counted"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. Resource monitors track warehouses only; docs: 'You can't use a resource monitor to track spending associated with serverless features and AI services' – use a budget, resource budget or per-user quota. C, A, E, D – a resource monitor does not see AI credits at all.",
+   "source": "https://docs.snowflake.com/en/user-guide/resource-monitors"
+  },
+  {
+   "id": "D3-Q23",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A batch job calls AI_CLASSIFY on 50 million rows. To reduce cost, an engineer proposes increasing the warehouse from MEDIUM to 4X-LARGE to finish faster. What is Snowflake's guidance?",
+   "options": [
+    "Use a Snowpark-optimized warehouse for AI functions",
+    "Use the largest warehouse possible because AI functions scale linearly with warehouse size",
+    "Use a warehouse no larger than MEDIUM; larger warehouses do not increase AI function performance and only add cost",
+    "Use multi-cluster warehouses with maximum 10 clusters",
+    "Warehouse size does not matter because AI functions do not use a warehouse at all"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. The docs recommend a warehouse no larger than MEDIUM; a larger one won't be faster, it only adds cost. B – not true. A – Snowpark-optimized is not recommended. E – the warehouse is always used and paid on top. D – multi-cluster addresses query concurrency, not tokens.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q24",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A Cortex Search service has not been queried for two weeks and its source data does not change, yet it still consumes credits. What is the most likely component and remedy?",
+   "options": [
+    "Cortex Analyst message charges; disable Analyst",
+    "Embedding tokens; drop the embedding model",
+    "Cloud services; resize the warehouse",
+    "Serving compute billed per GB/month of indexed data while the service is available; suspend serving or set AUTO_SUSPEND",
+    "Warehouse refresh credits; increase TARGET_LAG to 1 minute"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. Serving is billed per GB/month of indexed data for the whole time the service is available, even with no queries; fix with ALTER CORTEX SEARCH SERVICE ... SUSPEND SERVING or AUTO_SUSPEND. B – embeddings are paid only for new/changed rows. E – without changes the refresh warehouse is not billed, and a shorter lag would increase cost. A – Analyst is unrelated. C – cloud services only above the 10 % rule.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-costs"
+  },
+  {
+   "id": "D3-Q25",
+   "objective": "3.3",
+   "type": "multi",
+   "q": "Which statements about Cortex Analyst billing are correct when Analyst is called directly through its REST API? (Select 2)",
+   "options": [
+    "Analyst credits replace the warehouse cost of executing the generated SQL",
+    "Billing is based on the size of the semantic model YAML file",
+    "Failed requests are billed at 50 %",
+    "Only successful responses (HTTP 200) are counted",
+    "Billing is based on the number of messages processed"
+   ],
+   "answer": [
+    3,
+    4
+   ],
+   "explanation": "Correct: E and D. Analyst is billed per message and only successful HTTP 200 responses count; tokens matter only when called via Cortex Agents. B – YAML size is not billed. C – failed requests are not billed at all. A – the SQL runs in the warehouse and is paid separately.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst"
+  },
+  {
+   "id": "D3-Q26",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Which SERVICE_TYPE value in SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY is documented for tracking credits of Snowflake AI services such as Cortex Analyst and LLM functions?",
+   "options": [
+    "WAREHOUSE_METERING",
+    "LLM_INFERENCE",
+    "CORTEX",
+    "SERVERLESS_TASK",
+    "AI_SERVICES"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "Correct: E. The docs use WHERE SERVICE_TYPE='AI_SERVICES' (today there are also finer AI_FUNCTIONS, CORTEX_AGENTS). A – warehouse. D – serverless tasks. C and B – no such values exist. View latency up to 3 hours.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q27",
+   "objective": "3.3",
+   "type": "single",
+   "q": "For which function are ONLY input tokens billed?",
+   "options": [
+    "AI_EMBED",
+    "AI_COMPLETE",
+    "AI_REDACT",
+    "AI_TRANSLATE",
+    "AI_SUMMARIZE_AGG"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. AI_EMBED (and AI_SIMILARITY, EMBED_TEXT_*) bill input tokens only. B, E, D – text-generating functions bill both input and output. C – AI_REDACT bills both input and output tokens.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q28",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Before running AI_COMPLETE over 2 million product descriptions, the team wants to estimate the input token volume without incurring token-based charges. Which function should they use?",
+   "options": [
+    "AI_EMBED with dimensions = 0",
+    "AI_COUNT_TOKENS",
+    "SYSTEM$ESTIMATE_QUERY_COST",
+    "TRY_COMPLETE",
+    "EXPLAIN USING JSON"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. AI_COUNT_TOKENS returns the number of tokens for a given model/function and only the compute of the run is paid, not tokens (it does not estimate output tokens). C – no such function exists for AI. D – TRY_COMPLETE actually calls the model and is billed. A – nonsense. E – EXPLAIN shows the query plan, not tokens.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q29",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A fine-tuning job trains on a dataset containing 2 million tokens for 3 epochs. How are training tokens calculated for billing?",
+   "options": [
+    "Billed per GB of the resulting model",
+    "Billed per training hour of a compute pool",
+    "6 million trained tokens (input tokens × number of epochs)",
+    "Billed per row of the training table",
+    "2 million tokens, epochs are free"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Correct: C. Fine-tuning trained tokens = number of input tokens × number of epochs, i.e. 6 M. E – epochs multiply. B – Cortex Fine-tuning is serverless, not a compute pool. D, A – it is not billed per row or per GB (model storage is separate standard storage).",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-finetuning"
+  },
+  {
+   "id": "D3-Q30",
+   "objective": "3.3",
+   "type": "single",
+   "q": "A FinOps analyst needs to find which individual queries consumed the most Cortex LLM function credits, broken down by model, so they can join them to QUERY_HISTORY. Which ACCOUNT_USAGE view is designed for this?",
+   "options": [
+    "WAREHOUSE_METERING_HISTORY",
+    "METERING_DAILY_HISTORY",
+    "CORTEX_ANALYST_USAGE_HISTORY",
+    "CORTEX_FUNCTIONS_QUERY_USAGE_HISTORY",
+    "CORTEX_SEARCH_DAILY_USAGE_HISTORY"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Correct: D. CORTEX_FUNCTIONS_QUERY_USAGE_HISTORY contains credits and tokens per QUERY_ID (multiple models in one query = multiple rows). Today it is replaced by CORTEX_AI_FUNCTIONS_USAGE_HISTORY (also with QUERY_ID). C – Analyst only. A – warehouse credits only. E – Search. B – daily summary without QUERY_ID.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  },
+  {
+   "id": "D3-Q31",
+   "objective": "3.4",
+   "type": "single",
+   "q": "Which AI Observability evaluation metric requires a ground-truth (expected) answer in the dataset?",
+   "options": [
+    "Coherence",
+    "Groundedness",
+    "Context relevance",
+    "Answer relevance",
+    "Correctness"
+   ],
+   "answer": [
+    4
+   ],
+   "explanation": "Correct: E. Correctness compares the answer with RECORD_ROOT.GROUND_TRUTH_OUTPUT. C – evaluates the retrieved context against the query. B – whether the answer is supported by the context. D – whether the answer addresses the question (no ground truth). A – logical consistency, OUTPUT only.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability/reference"
+  },
+  {
+   "id": "D3-Q32",
+   "objective": "3.4",
+   "type": "multi",
+   "q": "Which three metrics together form the 'RAG triad' used to evaluate retrieval-augmented generation in AI Observability without ground truth? (Select 3)",
+   "options": [
+    "Token cost",
+    "Context relevance",
+    "Answer relevance",
+    "Latency",
+    "Correctness",
+    "Groundedness"
+   ],
+   "answer": [
+    1,
+    2,
+    5
+   ],
+   "explanation": "Correct: B, F, C. Context relevance (retriever), groundedness (answer supported by context) and answer relevance (answer addresses the question) do not need ground truth. E – correctness requires ground truth. D, A – operational metrics, not qualitative LLM-as-a-judge metrics.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability/reference"
+  },
+  {
+   "id": "D3-Q33",
+   "objective": "3.4",
+   "type": "single",
+   "q": "In a TruLens-instrumented RAG app, which span type should decorate the method that fetches documents from Cortex Search so that context relevance can be computed?",
+   "options": [
+    "SpanAttributes.SpanType.RETRIEVAL",
+    "SpanAttributes.SpanType.GENERATION",
+    "SpanAttributes.SpanType.TOOL",
+    "SpanAttributes.SpanType.EMBEDDING",
+    "SpanAttributes.SpanType.RECORD_ROOT"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. A RETRIEVAL span with attributes RETRIEVAL.QUERY_TEXT and RETRIEVAL.RETRIEVED_CONTEXTS is the input for context relevance and groundedness. E – RECORD_ROOT is the input/output of the whole application. B – GENERATION is the LLM call. C, D – not types used in the Snowflake AI Observability docs.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability/evaluate-applications-trulens"
+  },
+  {
+   "id": "D3-Q34",
+   "objective": "3.4",
+   "type": "single",
+   "q": "Where are traces and evaluation results of AI Observability (TruLens external agents and Cortex Agents) stored?",
+   "options": [
+    "SNOWFLAKE.MODELS.TRACES",
+    "SNOWFLAKE.LOCAL.AI_OBSERVABILITY_EVENTS",
+    "An internal stage @~/trulens",
+    "A user-created event table set via ALTER ACCOUNT SET EVENT_TABLE",
+    "SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Correct: B. Traces and scores go to the event table SNOWFLAKE.LOCAL.AI_OBSERVABILITY_EVENTS (read via GET_AI_OBSERVABILITY_EVENTS). E – query history contains no spans. D – AI Observability does not use the account event table. A, C – do not exist. Note: cost reporting should be done from ACCOUNT_USAGE views.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability"
+  },
+  {
+   "id": "D3-Q35",
+   "objective": "3.4",
+   "type": "multi",
+   "q": "A developer wants to register a TruLens application in Snowflake and execute evaluation runs. Which privileges are required? (Select 3)",
+   "options": [
+    "OWNERSHIP on the SNOWFLAKE database",
+    "SNOWFLAKE.CORTEX_USER database role",
+    "CREATE COMPUTE POOL on the account",
+    "CREATE EXTERNAL AGENT on the schema",
+    "CREATE TASK on the schema and the EXECUTE TASK account privilege",
+    "MONITOR on the External Agent"
+   ],
+   "answer": [
+    1,
+    3,
+    4
+   ],
+   "explanation": "Correct: D, E, B. Registration requires CREATE EXTERNAL AGENT, runs require CREATE TASK + EXECUTE TASK, and the whole feature requires CORTEX_USER (metrics additionally need USE AI FUNCTIONS, which PUBLIC has). F – MONITOR on an External Agent does not apply (it applies to Search). C – no compute pool is needed. A – not possible and not needed.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/ai-observability/reference"
+  },
+  {
+   "id": "D3-Q40",
+   "objective": "3.3",
+   "type": "single",
+   "q": "Which option correctly matches each service with its primary billing unit?",
+   "options": [
+    "Cortex Analyst called directly: per successful message; Cortex Search: per GB/month of indexed data while serving (plus embedding tokens); AI_PARSE_DOCUMENT: per page; AI_COMPLETE: input + output tokens",
+    "Cortex Analyst: per token of the semantic model; Cortex Search: per query; AI_PARSE_DOCUMENT: per output token; AI_COMPLETE: output tokens only",
+    "Cortex Analyst: per warehouse-second; Cortex Search: per query; AI_PARSE_DOCUMENT: per MB; AI_COMPLETE: per call",
+    "Cortex Analyst: free; Cortex Search: only embedding tokens; AI_PARSE_DOCUMENT: per document; AI_COMPLETE: input tokens only",
+    "All four services are billed only as warehouse credits"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Correct: A. Standalone Cortex Analyst is billed per message (only HTTP 200 responses), Cortex Search bills serving per GB/month of indexed data plus embedding tokens (and refresh warehouse), AI_PARSE_DOCUMENT bills per page, and AI_COMPLETE bills input + output tokens. B – Analyst is not billed per semantic model token, Search not per query, PARSE_DOCUMENT not per token, COMPLETE also bills input. C – none of these units is right. D – Analyst is not free, Search also bills serving, PARSE_DOCUMENT is per page, COMPLETE also bills output. E – these are serverless AI charges; the warehouse is only an additional component.",
+   "source": "https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-cost"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "D3-F01",
+   "objective": "3.1",
+   "front": "CORTEX_MODELS_ALLOWLIST – allowed values and who sets it?",
+   "back": "'All' | 'None' | comma-separated list of models in lowercase, e.g. ALTER ACCOUNT SET CORTEX_MODELS_ALLOWLIST = 'mistral-large2,llama3.1-70b'; Only ACCOUNTADMIN, account level only. Legacy/deprecated (since 8/2026 can only be changed to 'None')."
+  },
+  {
+   "id": "D3-F02",
+   "objective": "3.1",
+   "front": "How are the allowlist and model RBAC combined?",
+   "back": "OR logic: access is allowed if the role has USAGE on the model object in SNOWFLAKE.MODELS (application role) OR the model is in the allowlist ('All'). Denied only when both fail. To enforce RBAC: allowlist 'None' + remove the bootstrap CORTEX-MODEL-ROLE-ALL from PUBLIC."
+  },
+  {
+   "id": "D3-F03",
+   "objective": "3.1",
+   "front": "Name of the application role for a specific model and for all models?",
+   "back": "SNOWFLAKE.\"CORTEX-MODEL-ROLE-<MODEL>\" and SNOWFLAKE.\"CORTEX-MODEL-ROLE-ALL\" (including future models). GRANT APPLICATION ROLE SNOWFLAKE.\"CORTEX-MODEL-ROLE-LLAMA3.1-70B\" TO ROLE ds;"
+  },
+  {
+   "id": "D3-F04",
+   "objective": "3.1",
+   "front": "How to populate/refresh model objects in SNOWFLAKE.MODELS?",
+   "back": "CALL SNOWFLAKE.MODELS.CORTEX_BASE_MODELS_REFRESH(); Also runs daily via the managed task CORTEX_BASE_MODELS_REFRESH_TASK (cannot be changed). Does not create duplicates."
+  },
+  {
+   "id": "D3-F05",
+   "objective": "3.1",
+   "front": "How to remove everyone's default access to all models (bootstrap grant)?",
+   "back": "CALL SNOWFLAKE.LOCAL.REVOKE_FROM_PUBLIC_APPLICATION_ROLE('APP_ROLE', 'CORTEX-MODEL-ROLE-ALL'); A plain REVOKE from PUBLIC does not work. Restore: SNOWFLAKE.LOCAL.GRANT_TO_PUBLIC_APPLICATION_ROLE. Audit: SHOW GRANTS TO APPLICATION ROLE SNOWFLAKE.PUBLIC;"
+  },
+  {
+   "id": "D3-F06",
+   "objective": "3.1",
+   "front": "Why does ACCOUNTADMIN see all models when testing model restrictions?",
+   "back": "ACCOUNTADMIN always has access to all models; secondary roles also count. Test with another role and USE SECONDARY ROLES NONE;"
+  },
+  {
+   "id": "D3-F07",
+   "objective": "3.1",
+   "front": "CORTEX_ENABLED_CROSS_REGION – level, who, values",
+   "back": "Account only, ACCOUNTADMIN only (not ORGADMIN). Values: 'DISABLED', 'ANY_REGION', 'AWS_GLOBAL'/'AZURE_GLOBAL'/'GCP_GLOBAL', regional 'AWS_US','AWS_EU','AWS_APJ','AWS_JP','AWS_AU','AWS_IN','AWS_KR','AWS_UK','AWS_CA','AZURE_US','AZURE_EU','GCP_US' (comma-combined). ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'AWS_EU';"
+  },
+  {
+   "id": "D3-F08",
+   "objective": "3.1",
+   "front": "Cross-region inference: data, billing, egress, latency",
+   "back": "Data stays in the home region; prompt+response go to the processing region transiently and are not persisted. Credits billed in the requesting region. No egress. Latency depends on the network – test it. mTLS between clouds."
+  },
+  {
+   "id": "D3-F09",
+   "objective": "3.1",
+   "front": "Cortex Guard – how to enable it, what it is built on, what it filters?",
+   "back": "AI_COMPLETE(..., model_parameters => {'guardrails': TRUE}) – default FALSE. Meta Llama Guard 3. Filters unsafe model OUTPUT (violence, hate, sexual content, self-harm…)."
+  },
+  {
+   "id": "D3-F10",
+   "objective": "3.1",
+   "front": "Cortex Guard – cost",
+   "back": "Cortex Guard input tokens are billed (= the AI_COMPLETE output it checks), ON TOP of the AI_COMPLETE cost."
+  },
+  {
+   "id": "D3-F11",
+   "objective": "3.1",
+   "front": "Cortex AI Guardrails vs Cortex Guard",
+   "back": "AI Guardrails = protection against prompt injection/jailbreak for CoCo, CoWork (Intelligence) and Cortex Agents; ALTER ACCOUNT SET AI_SETTINGS = $$ guardrails: advanced_prompt_injection: - enabled: true mode: LOG $$; modes BLOCK (default)/LOG; requires cross-region. Cortex Guard = output filter in AI_COMPLETE."
+  },
+  {
+   "id": "D3-F12",
+   "objective": "3.1",
+   "front": "AI_REDACT – syntax and modes",
+   "back": "AI_REDACT(<input> [, <categories>] [, <return_error_details>] [, <mode>]); mode 'redact' (default, returns text with [NAME], [EMAIL]…) or 'detect' (OBJECT with spans: category, start, end, text). No categories = all."
+  },
+  {
+   "id": "D3-F13",
+   "objective": "3.1",
+   "front": "AI_REDACT – categories and limits",
+   "back": "NAME, EMAIL, PHONE_NUMBER, DATE_OF_BIRTH, GENDER, AGE, ADDRESS, NATIONAL_ID, PASSPORT, TAX_IDENTIFIER, PAYMENT_CARD_DATA, DRIVERS_LICENSE, IP_ADDRESS. Limit input+output 4,096 tokens (output 1,024) → chunk with SPLIT_TEXT_RECURSIVE_CHARACTER. Works best for English, US PII. Cost: input+output tokens."
+  },
+  {
+   "id": "D3-F14",
+   "objective": "3.1",
+   "front": "Cortex REST API – authentication methods and header values",
+   "back": "Authorization: Bearer <token>; X-Snowflake-Authorization-Token-Type: KEYPAIR_JWT | OAUTH | PROGRAMMATIC_ACCESS_TOKEN | WORKLOAD_IDENTITY_FEDERATION (header optional). Role via X-Snowflake-Role."
+  },
+  {
+   "id": "D3-F15",
+   "objective": "3.1",
+   "front": "Key-pair JWT for the REST API – claims and validity",
+   "back": "iss = '<ACCOUNT>.<USER>.SHA256:<fingerprint>' (uppercase), sub = '<ACCOUNT>.<USER>'. Valid for max 1 hour. Fingerprint: DESCRIBE USER → RSA_PUBLIC_KEY_FP. Generate with: snow connection generate-jwt."
+  },
+  {
+   "id": "D3-F16",
+   "objective": "3.1",
+   "front": "PAT – creation, expiry, network policy",
+   "back": "ALTER USER u ADD PROGRAMMATIC ACCESS TOKEN t ROLE_RESTRICTION = 'R' DAYS_TO_EXPIRY = 30; Secret shown only once. Default 15 days, max 365. A SERVICE user needs a network policy to create and use it; a PERSON user can create one without it but needs it to authenticate. Max 15 tokens/user."
+  },
+  {
+   "id": "D3-F17",
+   "objective": "3.1",
+   "front": "Does Snowflake use data from Cortex prompts to train models?",
+   "back": "No. Snowflake does not train on Customer Data; LLMs run inside the Snowflake service perimeter. Cortex Analyst generates SQL from semantic model metadata."
+  },
+  {
+   "id": "D3-F18",
+   "objective": "3.2",
+   "front": "Which Cortex database role is granted to PUBLIC by default?",
+   "back": "SNOWFLAKE.CORTEX_USER (and SNOWFLAKE.COPILOT_USER). Not: AI_FUNCTIONS_USER, CORTEX_EMBED_USER, CORTEX_ANALYST_USER, CORTEX_AGENT_USER. The account privilege USE AI FUNCTIONS is also in PUBLIC by default."
+  },
+  {
+   "id": "D3-F19",
+   "objective": "3.2",
+   "front": "Syntax to revoke CORTEX_USER from PUBLIC and grant it to a selected role",
+   "back": "USE ROLE ACCOUNTADMIN; REVOKE DATABASE ROLE SNOWFLAKE.CORTEX_USER FROM ROLE PUBLIC; GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE ai_team; (a database role cannot be granted directly to a USER)."
+  },
+  {
+   "id": "D3-F20",
+   "objective": "3.2",
+   "front": "SNOWFLAKE.AI_FUNCTIONS_USER – what does it grant and what not?",
+   "back": "Scalar AI functions only. NOT AI_AGG, AI_SUMMARIZE_AGG, Agents, Analyst, Fine-tuning, Search. Not in PUBLIC."
+  },
+  {
+   "id": "D3-F21",
+   "objective": "3.2",
+   "front": "SNOWFLAKE.CORTEX_EMBED_USER",
+   "back": "AI_EMBED, EMBED_TEXT_768/1024 and creating Cortex Search with managed embeddings. Not in PUBLIC. Search with user-provided embeddings does not need it."
+  },
+  {
+   "id": "D3-F22",
+   "objective": "3.2",
+   "front": "SNOWFLAKE.CORTEX_ANALYST_USER vs CORTEX_AGENT_USER",
+   "back": "CORTEX_ANALYST_USER = Cortex Analyst only. CORTEX_AGENT_USER = Cortex Agents, Snowflake Intelligence/CoWork and Cortex Code (CoCo); not other AI features nor standalone Analyst. Neither is in PUBLIC."
+  },
+  {
+   "id": "D3-F23",
+   "objective": "3.2",
+   "front": "USE AI FUNCTIONS – what is it?",
+   "back": "Account privilege, required TOGETHER with CORTEX_USER/AI_FUNCTIONS_USER. Default PUBLIC, managed by ACCOUNTADMIN. Per function: GRANT USE AI FUNCTION AI_COMPLETE ON ACCOUNT TO ROLE r; REVOKE USE AI FUNCTIONS ON ACCOUNT FROM ROLE PUBLIC;"
+  },
+  {
+   "id": "D3-F24",
+   "objective": "3.2",
+   "front": "Why is REVOKE CORTEX_USER FROM PUBLIC not enough?",
+   "back": "If CORTEX_USER is also granted to another role the user has, access remains – revoke it there too. ACCOUNTADMIN can grant it back. REVOKE IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE from PUBLIC also breaks ACCOUNT_USAGE."
+  },
+  {
+   "id": "D3-F25",
+   "objective": "3.2",
+   "front": "Cortex Search – privileges to create",
+   "back": "CREATE CORTEX SEARCH SERVICE on the schema, SELECT on source tables/views, USAGE on the warehouse + database role CORTEX_USER or CORTEX_EMBED_USER."
+  },
+  {
+   "id": "D3-F26",
+   "objective": "3.2",
+   "front": "Cortex Search – privileges to query and owner's rights",
+   "back": "USAGE on the service + USAGE on DB and schema. Search runs with OWNER'S RIGHTS: whoever has USAGE sees all indexed data even without SELECT on the source → separate services for different groups."
+  },
+  {
+   "id": "D3-F27",
+   "objective": "3.2",
+   "front": "Cortex Search – OPERATE vs OWNERSHIP vs MONITOR",
+   "back": "OPERATE: SUSPEND/RESUME INDEXING|SERVING, REFRESH, TARGET_LAG, WAREHOUSE. OWNERSHIP: other properties. MONITOR: request logs (GET_AI_OBSERVABILITY_EVENTS). APPLY: tags."
+  },
+  {
+   "id": "D3-F28",
+   "objective": "3.2",
+   "front": "Cortex Agent – privileges",
+   "back": "CREATE AGENT (schema); USAGE (call, + DB/schema + tools + warehouse); MODIFY (change/drop/restore); MONITOR (threads, logs, traces); OWNERSHIP. Role CORTEX_USER or CORTEX_AGENT_USER."
+  },
+  {
+   "id": "D3-F29",
+   "objective": "3.2",
+   "front": "With whose privileges do Cortex Agent tools run?",
+   "back": "With the roles active in the caller's session (primary + secondary). A procedure as a custom tool runs per its definition (owner's/caller's rights). Missing privilege: default accept = warning; tool_not_accessible = reject → error."
+  },
+  {
+   "id": "D3-F30",
+   "objective": "3.2",
+   "front": "Snowflake Intelligence – object and privileges",
+   "back": "GRANT CREATE SNOWFLAKE INTELLIGENCE ON ACCOUNT TO ROLE r; CREATE SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT; GRANT USAGE ON SNOWFLAKE INTELLIGENCE ... TO ROLE PUBLIC; ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT db.sch.agent; MODIFY = add agents. One object per account."
+  },
+  {
+   "id": "D3-F31",
+   "objective": "3.2",
+   "front": "How to disable Cortex Analyst for the whole account?",
+   "back": "ALTER ACCOUNT SET ENABLE_CORTEX_ANALYST = FALSE; (default TRUE). Blocks even ACCOUNTADMIN, which can turn it back on."
+  },
+  {
+   "id": "D3-F32",
+   "objective": "3.3",
+   "front": "How are AI functions billed by type?",
+   "back": "Text-generating (AI_COMPLETE, AI_CLASSIFY, AI_FILTER, AI_AGG, AI_SUMMARIZE_AGG, AI_TRANSLATE): input + output tokens. AI_EMBED, AI_SIMILARITY: input only. AI_PARSE_DOCUMENT: per page. AI_EXTRACT: tokens, page = 970 input tokens. Audio 50 tokens/s. Warehouse always on top."
+  },
+  {
+   "id": "D3-F33",
+   "objective": "3.3",
+   "front": "Recommended warehouse size for AI functions",
+   "back": "No larger than MEDIUM – a larger warehouse does not speed up AI functions, it only costs more."
+  },
+  {
+   "id": "D3-F34",
+   "objective": "3.3",
+   "front": "Cortex Search – cost components",
+   "back": "1) Serving: credits per GB/month of uncompressed indexed data while the service is serving; 2) embedding tokens for new/changed rows; 3) warehouse for refresh (0 without changes); 4) storage; 5) cloud services. Savings: SUSPEND SERVING, AUTO_SUSPEND (min 1800 s), longer TARGET_LAG."
+  },
+  {
+   "id": "D3-F35",
+   "objective": "3.3",
+   "front": "Cortex Analyst – how is it billed?",
+   "back": "Per message, only successful HTTP 200. Tokens affect the cost only when called via Cortex Agents. SQL runs in the warehouse and is paid separately. View CORTEX_ANALYST_USAGE_HISTORY (REQUEST_COUNT, CREDITS, USERNAME)."
+  },
+  {
+   "id": "D3-F36",
+   "objective": "3.3",
+   "front": "Cortex Agents, Fine-tuning, Provisioned Throughput, SPCS – billing",
+   "back": "Agents: orchestration tokens + tools (Analyst, Search, warehouse). Fine-tuning: input tokens × epochs. Provisioned Throughput: PTUs reserved for 1 month, paid even if unused. SPCS: compute pool credits (instance family × time)."
+  },
+  {
+   "id": "D3-F37",
+   "objective": "3.3",
+   "front": "Does a resource monitor cover Cortex / AI services?",
+   "back": "No. Resource monitors are for warehouses only. For AI: budgets (account/custom), resource budgets (tag on Agent/Search/CoWork), shared resource budgets, per-user quotas."
+  },
+  {
+   "id": "D3-F38",
+   "objective": "3.3",
+   "front": "METERING_DAILY_HISTORY – filter for AI",
+   "back": "SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY WHERE SERVICE_TYPE = 'AI_SERVICES'; (newly also AI_FUNCTIONS, CORTEX_AGENTS). Latency up to 3 h."
+  },
+  {
+   "id": "D3-F39",
+   "objective": "3.3",
+   "front": "CORTEX_FUNCTIONS_USAGE_HISTORY vs CORTEX_FUNCTIONS_QUERY_USAGE_HISTORY vs CORTEX_AI_FUNCTIONS_USAGE_HISTORY",
+   "back": "FUNCTIONS_USAGE_HISTORY: hourly aggregates per function+model. FUNCTIONS_QUERY_USAGE_HISTORY: per QUERY_ID (multiple models = multiple rows). Both deprecated (data until 21 Nov 2025). Today CORTEX_AI_FUNCTIONS_USAGE_HISTORY: FUNCTION_NAME, MODEL_NAME, QUERY_ID, WAREHOUSE_ID, ROLE_NAMES, QUERY_TAG, USER_ID, METRICS, CREDITS (excluding warehouse)."
+  },
+  {
+   "id": "D3-F40",
+   "objective": "3.3",
+   "front": "CORTEX_SEARCH_DAILY_USAGE_HISTORY – CONSUMPTION_TYPE",
+   "back": "SERVING, EMBED_TEXT_TOKENS, BATCH. Columns: USAGE_DATE, DATABASE_NAME, SCHEMA_NAME, SERVICE_NAME, SERVICE_ID, CREDITS, MODEL_NAME, TOKENS. Refresh warehouse is not here. Hourly serving: CORTEX_SEARCH_SERVING_USAGE_HISTORY."
+  },
+  {
+   "id": "D3-F41",
+   "objective": "3.3",
+   "front": "How to estimate tokens before a large batch run?",
+   "back": "AI_COUNT_TOKENS(<function>, [<model>,] <text>) – only the function's compute is paid, not tokens. Estimates input, not output."
+  },
+  {
+   "id": "D3-F42",
+   "objective": "3.3",
+   "front": "Attributing AI costs to teams",
+   "back": "QUERY_TAG (ALTER SESSION SET QUERY_TAG=...) → QUERY_TAG column in CORTEX_AI_FUNCTIONS_USAGE_HISTORY; object tags on Agent/Search (ALTER AGENT a SET TAG t='x') + resource budget SET_RESOURCE_TAGS; user tags → shared resource budgets; AGENT_TAGS/USER_TAGS in CORTEX_AGENT_USAGE_HISTORY."
+  },
+  {
+   "id": "D3-F43",
+   "objective": "3.4",
+   "front": "AI Observability – metrics and inputs",
+   "back": "Context relevance (QUERY_TEXT, RETRIEVED_CONTEXTS), Groundedness (RETRIEVED_CONTEXTS, OUTPUT), Answer relevance (INPUT, OUTPUT), Correctness (INPUT, GROUND_TRUTH_OUTPUT, OUTPUT – the only one with ground truth), Coherence (OUTPUT). LLM-as-a-judge, score 0–1, default judge llama3.1-70b."
+  },
+  {
+   "id": "D3-F44",
+   "objective": "3.4",
+   "front": "TruLens span types and packages",
+   "back": "SpanAttributes.SpanType.RECORD_ROOT (INPUT, OUTPUT, GROUND_TRUTH_OUTPUT), RETRIEVAL (QUERY_TEXT, RETRIEVED_CONTEXTS), GENERATION. Packages trulens-core, trulens-connectors-snowflake, trulens-providers-cortex. TruApp(app, app_name, app_version, connector=SnowflakeConnector(...)) → External Agent; tru_app.add_run(RunConfig(...)); run.start(); run.compute_metrics([...])."
+  },
+  {
+   "id": "D3-F45",
+   "objective": "3.4",
+   "front": "AI Observability – event table and privileges",
+   "back": "SNOWFLAKE.LOCAL.AI_OBSERVABILITY_EVENTS. Privileges: CORTEX_USER, CREATE EXTERNAL AGENT (schema), USAGE on the External Agent, CREATE TASK + EXECUTE TASK, USE AI FUNCTIONS. Comparing runs: Snowsight AI & ML » Evaluations » Compare (same dataset)."
+  },
+  {
+   "id": "D3-F49",
+   "objective": "3.3",
+   "front": "Billing unit cheat line: Analyst, Search, AI functions, document processing, fine-tuning, SPCS",
+   "back": "Analyst: per successful message (per token inside an agent) + warehouse. Search: serving GB/month while serving + embedding tokens + refresh warehouse. AI functions: input+output tokens (embeddings input only) + warehouse. AI_PARSE_DOCUMENT: per page; AI_EXTRACT: tokens (page = 970). Fine-tuning: input tokens × epochs. SPCS: compute pool credits (IDLE/ACTIVE/STOPPING/RESIZING, not SUSPENDED)."
+  }
+ ]
+}
